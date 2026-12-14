@@ -1,12 +1,14 @@
 // Relic Depths II: the windows for the new systems, added to the UI class like menus.js does:
 // rows in the formation, skill runes, the paragon board and enchanting at the smith.
-import { UI, portrait } from './ui.js?v=3';
+import { UI, portrait } from './ui.js?v=4';
 import { HEROES, SKILLS, GEAR, ITEMS } from './data.js?v=1';
 import { skillsOf, artsOf, spellsOf } from './party.js?v=1';
 import { rowOf, setRow, ROW_N, ROW_TEXT, SRUNES, runeOf, socketSkillRune, withRune, baseSkill, COMBOS, clsOfHero, PARAGON, PARAGON_NEXT, paragon, spendParagon, resetParagon } from './tactics.js?v=1';
 import { CLASSES } from './classes.js?v=1';
 import { canEnchant, enchantCost, enchantRolls, enchantPreview, applyEnchant, affixName } from './loot.js?v=1';
 import { runeIcon } from './art2.js?v=1';
+import { SEVEN, SEVEN_ORDER, FORM_N, sevenState, sevenLevel, sevenWhere } from './seven.js?v=1';
+import { renderPortrait } from './paperdoll.js?v=1';
 
 const P = UI.prototype;
 const col = (g) => `<span style="color:${g?.rarColor || '#fff'}">${g?.name || '?'}</span>`;
@@ -107,3 +109,16 @@ P.enchantMenu = async function (owned, parse) {
     for (const key of keys) delete GEAR[key];
   }
 };
+
+// ---------------------------------------------------------------- the seven heroes: who they are, how strong, where
+P.sevenMenu = async function () {
+  const S = this.S; sevenState(S);
+  const rows = SEVEN_ORDER.map(id => { const H = SEVEN[id], s = S.seven[id]; return { label: `<span style="color:${H.aura}">${H.title}${H.n}</span>`, sub: `Lv ${sevenLevel(S, id)}${s.over ? '+' + s.over : ''}・${FORM_N[s.form]}`, icon: portrait(H.look) }; });
+  const info = (i) => { const id = SEVEN_ORDER[i], H = SEVEN[id], s = S.seven[id], E = SEVEN[id].acts.slice(0, s.form + 1).flat().map(a => SKILLS[a[0]]?.name).filter(Boolean);
+    return `<div class="st"><img class="st-big" src="${renderPortrait(H.look, 'full')}"><div><h3 style="color:${H.aura}">${H.n} <small>${H.full}</small></h3>
+      <div>Lv ${sevenLevel(S, id)}${s.over ? ' ＋' + s.over : ''}　${FORM_N[s.form]}形態　（成長 ${Math.floor(s.xp)}）</div>
+      <div>所在：${sevenWhere(S, id)}</div><div>擊敗他 ${s.beaten} 次・敗給他 ${s.wins} 次</div>
+      <div class="st-sk">招式：${E.join('、')}</div><div>弱點：${H.weak.map(w => EL_N[w] || w).join('、')}</div><div class="st-bio">${H.bio}</div></div></div>`; };
+  await this.choose(rows, { title: '七英雄　<small>在地城裡遊蕩，隨著每一場戰鬥成長</small>', info });
+};
+const EL_N = { fire: '火', ice: '冰', thunder: '雷', water: '水', wind: '風', earth: '土', light: '光', dark: '暗', sword: '劍', spear: '槍', bow: '弓', dagger: '短劍', axe: '斧' };

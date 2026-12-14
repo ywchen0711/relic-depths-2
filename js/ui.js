@@ -140,7 +140,7 @@ export class UI {
     for (;;) {
       this.hud();
       const save = async () => { if (G.canSave()) { G.save(); this.toast('已存檔'); G.audio.sfx('save'); } else this.toast('這裡無法存檔（請到存檔水晶旁）'); };
-      const opts = [['狀態', () => this.statusHub()], ['技能樹', () => this.skillTreeMenu()], ['屬性點', () => this.statsMenu()], ['裝備', () => this.equipMenu()], ['背包', () => this.bagMenu()], ['道具', () => this.itemMenu()], ['地圖', 'map'], ['自動練功', 'grind'], ['怪物圖鑑', () => this.bestiaryMenu()], ['寶物圖鑑', () => this.codexMenu()], ['隊伍編成・陣型', () => this.formationMenu()], ['技能符石', () => this.skillRuneMenu()], ['巔峰等級', () => this.paragonMenu()], ['戰術手冊', () => this.tacticsMenu()], ['存檔', save], ['設定', () => this.settingsMenu()]];
+      const opts = [['狀態', () => this.statusHub()], ['技能樹', () => this.skillTreeMenu()], ['屬性點', () => this.statsMenu()], ['裝備', () => this.equipMenu()], ['背包', () => this.bagMenu()], ['道具', () => this.itemMenu()], ['地圖', 'map'], ['自動練功', 'grind'], ['怪物圖鑑', () => this.bestiaryMenu()], ['七英雄', () => this.sevenMenu()], ['寶物圖鑑', () => this.codexMenu()], ['隊伍編成・陣型', () => this.formationMenu()], ['技能符石', () => this.skillRuneMenu()], ['巔峰等級', () => this.paragonMenu()], ['戰術手冊', () => this.tacticsMenu()], ['存檔', save], ['設定', () => this.settingsMenu()]];
       const i = await this.choose(opts.map(([l]) => ({ label: l })), { title: `${G.mapName()}　<span class="gil">${S.gil} G</span>　<span class="tm">${fmtTime(S.time)}</span>`, info: this.partySummary(), start, cls: 'mainmenu' });
       start = Math.max(0, i);
       if (i < 0 || !opts[i][1]) break;

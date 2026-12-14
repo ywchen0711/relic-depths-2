@@ -35,7 +35,7 @@ const fightPack = (G, P, extra = {}) => { const d = G.field.def; return G.fight(
 
 // ---------------------------------------------------------------- treasure
 // n pieces of gear (better than a plain chest: quality, a floor on rarity, extra magic find) and some gold
-function treasure(G, lv, { n = 2, quality = 2, minRarity = 1, mf = 0, gold = 12, runes = 0 } = {}) {
+export function treasure(G, lv, { n = 2, quality = 2, minRarity = 1, mf = 0, gold = 12, runes = 0 } = {}) {
   const S = G.S, d = G.field.def, LQ = d.lootQ || 1;
   const pmf = Math.max(0, ...S.party.map(id => gearFx(S, id).mf || 0)) + mf, got = [];
   for (let i = 0; i < n; i++) { const g = rollItem(S, lv + 2, { mf: pmf, quality: quality * LQ, minRarity }); addItem(S, g, 1); got.push(gname(g)); }

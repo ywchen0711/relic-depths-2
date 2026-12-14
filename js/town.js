@@ -79,7 +79,7 @@ ${more.map(x => `🗝 第 ${x.t} 階鑰匙（${keyLine(x)}）`).join('\n')}`, nu
       if (G.field.def.bossDone) return;
       const A = ACTS[act], lv = areaLevel(s, act, 3) + 2;
       await say('', `一股巨大的氣息逼近……\n「${A.bossN}」出現了！`, null);
-      const res = await G.fight({ troop: [A.boss], mods: [{ rank: 0, lv, mods: [] }], bg: G.bgFor(), noFlee: true, boss: true, music: 'boss' });
+      const res = await G.fight({ troop: [A.boss], mods: [{ rank: 0, lv, mods: [] }], bg: G.bgFor(), noFlee: true, boss: true, music: act === ACTS.length - 1 ? 'abyssking' : 'boss' });
       if (res !== 'win') return;
       G.field.def.bossDone = true; G.bountyTick({ boss: act });
       const first = !s.cleared[key]; s.cleared[key] = 1;

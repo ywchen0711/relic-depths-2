@@ -3,27 +3,31 @@ import * as THREE from '../lib/three.module.min.js';
 import { createRenderer, createPost } from './render.js?v=1';
 import { Field, setHeroLook } from './field.js?v=1';
 import { setDepth, setPaper, setPaperCam } from './voxel.js?v=1';
-import { Battle } from './battle.js?v=4';
-import { UI, fmtTime } from './ui.js?v=3';
-import { Audio } from './audio.js?v=1';
+import { Battle } from './battle.js?v=5';
+import { UI, fmtTime } from './ui.js?v=4';
+import { Audio } from './audio.js?v=2';
 import { Input } from './input.js?v=1';
-import { makeStory, QUESTS } from './town.js?v=1';
-import './menus.js?v=2';
-import './menus2.js?v=1';
-import { autoBuild } from './menus.js?v=2';
+import { makeStory, QUESTS } from './town.js?v=2';
+import './menus.js?v=3';
+import './menus2.js?v=2';
+import { autoBuild } from './menus.js?v=3';
 import { restoreLoot, rollItem, dropLoot } from './loot.js?v=1';
 import { genRift, riftId, RIFT_AFX } from './rift.js?v=1';
 import { tick as bountyTick } from './bounty.js?v=1';
 import { genLevel, parseId, rollTroop, ACTS, WP_LEVELS, mapId, DIFFS, genPalace, parsePalace, palaceId } from './dungeon.js?v=1';
 import { CLASSES } from './classes.js?v=1';
-import { MAPS } from './maps.js?v=1';
+import { MAPS, THEMES } from './maps.js?v=1';
 import { AutoMap } from './automap.js?v=2';
 import { Grind } from './grind.js?v=1';
 import { HEROES, ITEMS, ENEMIES, GEAR, EXP_NEXT } from './data.js?v=1';
 import { BESTIARY_NEW } from './content.js?v=1';
 import { newState, addHero, addItem, itemName, healAll, heroStats, migrate, gearFx, paperLook } from './party.js?v=1';
 import './beasts.js?v=1';
-import { interactDev, restoreDevs, setupEvents, afterBattle } from './events.js?v=1';
+import { interactDev, restoreDevs, setupEvents, afterBattle } from './events.js?v=2';
+import { Seven, sevenAfterBattle } from './seven.js?v=1';
+
+// the sequel's own music for the camp and the crypts (audio.js)
+MAPS.town.bgm = 'camp'; THEMES.crypt.bgm = 'crypt'; THEMES.crypt2.bgm = 'crypt';
 
 const SAVE_KEY = 'relic-depths-2-save-v1'; // its own save: game 1 lives on the same site
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -40,6 +44,7 @@ class Game {
     this.battle = new Battle(this);
     this.post = createPost(this.renderer, this.field.scene, this.field.camera);
     this.story = makeStory(this);
+    this.seven = new Seven(this);
     setupEvents(this); // shrines, cursed chests, the trapped merchant, nests and trap rooms
     this.mode = 'title';
     this.frameWaiters = [];
@@ -91,6 +96,7 @@ class Game {
       const busy = this.busy || this.mode !== 'field' || this.menuOpen;
       if (this.grind && !busy && Math.hypot(this.input.axis.x, this.input.axis.y) > 0.3) this.grind.stop('你停止了自動練功');
       this.field.update(dt, busy ? { axis: { x: 0, y: 0 }, run: false } : this.grind ? this.grind.input(dt) : this.input);
+      if (this.mode === 'field') this.seven.tick(dt);
       if (this.mode === 'title') this.titleCam(dt);
       this.draw(this.field.scene, this.field.camera, this.field.world ? 0.5 : 0.52, this.field.world ? 0.2 : 0.28, this.field.world ? 2.6 : 1.6);
     }
@@ -275,6 +281,7 @@ class Game {
     if (to === 'town') this.placePortal();
     const mount = null;
     this.field.load(to, x, z, dir, { mount });
+    this.seven.onLoad(this.field);
     this.field.player.root.visible = true;
     this.audio.music(this.field.def.bgm || this.field.theme.bgm);
     this.S.map = to; this.S.x = x; this.S.z = z; this.S.dir = dir; this.S.mount = mount;
@@ -358,7 +365,7 @@ class Game {
         try { this.battle.ui?.hide(); this.battle.clearUnits(); } catch (e2) { console.error(e2); }
         res = opts.random ? 'flee' : 'win';
       }
-      if (res !== 'lose') { afterBattle(this); break; } // a shrine's blessing counts down
+      if (res !== 'lose') { afterBattle(this); sevenAfterBattle(this, res); break; } // a shrine's blessing counts down
       const palace = !!parsePalace(this.field.mapId);
       const choice = await this.gameOver(!!opts.random, palace);
       if (choice === 'retry') { const s = JSON.parse(snapshot); Object.assign(this.S, s); continue; }
@@ -446,7 +453,7 @@ class Game {
       if (this.S.cleared?.['2_4'] && !this.S.palace?.open) this.S.palace = { best: 0, ...(this.S.palace || {}), open: 1 }; // hell beaten before the palace existed
       if (!MAPS[this.S.map] && !parseId(this.S.map) && !parsePalace(this.S.map)) this.S.map = 'town';
       this.ensureMap(this.S.map); if (this.S.map === 'town') this.placePortal();
-      this.field.load(this.S.map, this.S.x, this.S.z, this.S.dir, { mount: null });
+      this.field.load(this.S.map, this.S.x, this.S.z, this.S.dir, { mount: null }); this.seven.onLoad(this.field);
       this.field.player.root.visible = true;
       this.audio.music(this.field.def.bgm || this.field.theme.bgm);
       this.mode = 'field'; this.ui.hud(); this.updateObjective();
@@ -461,7 +468,7 @@ class Game {
     document.body.classList.add('attitle');
     const box = document.getElementById('title');
     box.classList.add('on');
-    this.audio.music('title');
+    this.audio.music('title2');
     this.ui.fade(0, 1200);
     const has = this.hasSave();
     box.querySelector('.tt-menu').innerHTML = `${has ? '<button data-v="cont">繼續遊戲</button>' : ''}<button data-v="new">新的旅程</button>`;

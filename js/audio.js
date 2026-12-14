@@ -70,12 +70,105 @@ const SONGS = {
   // the mines: a music box ringing in the dark, low toms, a choir far off
   mine: { bpm: 92, chords: ['Am', 'Am', 'F', 'E', 'Am', 'Am', 'Dm', 'E', 'F', 'G', 'Am', 'Am', 'Dm', 'E', 'Am', 'E7'], per: 4, style: { arp: 'down', bass: 'root4', drums: 'tom', pad: 'choir', lead: 'celesta', echo: true },
     melody: 'E5 - - - . . A5 - | G5 - E5 - - - . . | F5 - - - . . C6 - | B5 - G#5 - - - . . | E5 - - - . . A5 - | C6 - B5 - A5 - . . | F5 - A5 - D6 - C6 - | B5 - - - - - . . | A5 - - - C6 - - - | B5 - - - D6 - - - | C6 - B5 - A5 - E5 - | A5 - - - - - . . | F5 - - - A5 - D6 - | B5 - - - G#5 - E5 - | A5 - - - C6 - E6 - | D6 - - - B5 - G#5 -' },
+  // ---------------------------------------------------------------- new for Relic Depths II (all original)
+  // 遺物深淵 II 主題曲: the sequel's main theme. A piano alone, then strings and a choir with a horn answering,
+  // and a march in G major for the way down
+  title2: { gain: 1.25, bpm: 84, style: { echo: true },
+    parts: [
+      { chords: ['Em', 'C', 'G', 'D', 'Em', 'C', 'Am', 'B'], style: { lead: 'piano', leadVol: 1.3, arp: 'harp', arpVol: 0.7, bass: 'root4', pad: 'strings', padVol: 0.45 },
+        melody: 'B4 - E5 - G5 - - F#5 | E5 - - - C5 - - - | D5 - G5 - B5 - - A5 | F#5 - - - D5 - - - | B4 - E5 - G5 - B5 - | C6 - B5 - G5 - E5 - | A5 - G5 - F#5 - E5 - | D#5 - - - F#5 - - -' },
+      { chords: ['C', 'G', 'D', 'Em', 'C', 'G', 'Am', 'B7'], style: { lead: 'strings', leadVol: 1.15, ctrInst: 'horn', arp: 'harp', bass: 'pedal', pad: 'choir', drums: 'swell', bell: true },
+        melody: 'E5 - - - G5 - - - | D5 - - - B4 - - - | F#5 - - - A5 - - - | G5 - - - B5 - - - | C6 - - - E6 - - - | D6 - - - B5 - G5 - | A5 - C6 - B5 - A5 - | F#5 - - - D#5 - - -',
+        ctr: 'G4 - - - - - - - | B3 - - - D4 - - - | A3 - - - D4 - - - | E4 - - - G4 - - - | E4 - - - G4 - - - | D4 - - - G4 - - - | E4 - - - C4 - - - | B3 - - - D#4 - - -' },
+      { chords: ['G', 'D', 'Em', 'C', 'G', 'D', 'C', 'B'], style: { lead: 'horn', leadVol: 1.2, ctrInst: 'strings', arp: 'up', bass: 'root8', pad: 'strings', drums: 'march', crash: true, ostinato: [0, 2, 1, 2, 0, 2, 1, 2] },
+        melody: 'D5 - G5 - B5 - D6 - | A5 - - - F#5 - D5 - | E5 - G5 - B5 - E6 - | C6 - - - G5 - E5 - | D5 - G5 - B5 - D6 - | F#6 - E6 - D6 - A5 - | G5 - E5 - C6 - B5 A5 | B5 - - - D#6 - F#6 -',
+        ctr: 'B3 - - - D4 - - - | F#4 - - - A4 - - - | G4 - - - E4 - - - | E4 - - - G4 - - - | B3 - - - D4 - - - | A4 - - - F#4 - - - | E4 - - - G4 - - - | D#4 - - - F#4 - - -' },
+    ] },
+  // 七英雄的主題: their leitmotif. A cello alone over a harp, then the strings and a choir take it up, and a horn
+  // turns it to the major for a moment (what they were before they went down)
+  seventheme: { gain: 1.3, bpm: 76, style: { echo: true },
+    parts: [
+      { chords: ['Dm', 'C', 'Bb', 'A', 'Gm', 'Dm/F', 'Gm', 'A'], style: { arp: 'harp', arpVol: 0.8, lead: 'cello', leadVol: 1.25, bass: 'root4', pad: 'strings', padVol: 0.6 },
+        melody: 'D4 - - - A4 - - - | G4 - F4 - E4 - C4 - | D4 - - - F4 - Bb4 - | A4 - - - - - . . | G4 - - - Bb4 - D5 - | C5 - Bb4 - A4 - F4 - | G4 - A4 - Bb4 - G4 - | A4 - - - C#5 - - -' },
+      { chords: ['Dm', 'Bb', 'F', 'C', 'Gm', 'Bb', 'A', 'A7'], style: { arp: 'harp', lead: 'strings', leadVol: 1.15, ctrInst: 'horn', bass: 'pedal', pad: 'choir', drums: 'swell', bell: true },
+        melody: 'D5 - - - A5 - - - | G5 - F5 - E5 - D5 - | F5 - - - C6 - - - | Bb5 - A5 - G5 - - - | G5 - - - Bb5 - D6 - | D6 - C6 - Bb5 - F5 - | E5 - F5 - G5 - A5 - | C#6 - - - A5 - - -',
+        ctr: 'F4 - - - - - - - | D4 - - - - - - - | A4 - - - - - - - | G4 - - - E4 - - - | Bb3 - - - D4 - - - | F4 - - - D4 - - - | C#4 - - - - - - - | E4 - - - G4 - - -' },
+      { chords: ['F', 'C', 'Dm', 'Bb', 'F', 'C/E', 'Bb', 'A'], style: { arp: 'up', lead: 'horn', leadVol: 1.2, ctrInst: 'strings', bass: 'root4', pad: 'strings', drums: 'march', crash: true, bell: true },
+        melody: 'C5 - - F5 - - A5 - | G5 - - - E5 - C5 - | D5 - - F5 - - A5 - | Bb5 - - - A5 - G5 - | A5 - - - C6 - A5 - | G5 - E5 - C5 - E5 - | F5 - - - D5 - Bb4 - | A4 - - - - - . .',
+        ctr: 'A3 - - - C4 - - - | E4 - - - G3 - - - | F4 - - - A3 - - - | D4 - - - F4 - - - | C4 - - - F4 - - - | E4 - - - C4 - - - | D4 - - - F4 - - - | C#4 - - - E4 - - -' },
+    ] },
+  // 七英雄決戰: the battle with one of them. Taiko and brass to open (once), then the theme at full tilt over string
+  // ostinatos, the leitmotif sung by a choir, and a lift to B flat major before it comes round again
+  seven: { gain: 0.95, bpm: 168, loopFrom: 1, style: { crash: true },
+    parts: [
+      { chords: ['Dm', 'Dm', 'Bb', 'A'], style: { lead: 'brass', drums: 'taiko', bass: 'gallop', stabs: [0, 3, 6], ostinato: [0, 0, 2, 0, 1, 0, 2, 3] },
+        melody: 'D4 - - D4 D4 - A4 - | G4 - F4 - E4 - D4 - | F4 - - F4 F4 - D5 - | C#5 - - - E5 - A5 -' },
+      { chords: ['Dm', 'Bb', 'C', 'A', 'Dm', 'Bb', 'Gm', 'A'], style: { lead: 'brass', ctrInst: 'strings', drums: 'battle', bass: 'drive', pad: 'strings', padVol: 0.7, ostinato: [0, 2, 1, 2, 0, 2, 1, 3], stabs: [0] },
+        melody: 'D5 - - A4 D5 - E5 F5 | G5 - F5 - D5 - Bb4 - | C5 - - G4 C5 - D5 E5 | E5 - - - C#5 - A4 - | D5 - - A4 D5 - F5 A5 | Bb5 - A5 - G5 - F5 - | G5 - - D5 G5 - Bb5 - | A5 - - - - - . .',
+        ctr: 'F4 - - - A4 - - - | F4 - - - D4 - - - | E4 - - - G4 - - - | E4 - - - C#4 - - - | F4 - - - A4 - - - | D4 - - - F4 - - - | Bb3 - - - D4 - - - | C#4 - - - E4 - - -' },
+      { chords: ['Dm', 'C', 'Bb', 'A', 'Gm', 'Dm', 'Gm', 'A'], style: { lead: 'strings', leadVol: 1.2, ctrInst: 'horn', drums: 'epic', bass: 'gallop', pad: 'choir', padVol: 1.3, ostinato: [0, 1, 2, 1, 0, 1, 2, 1], bell: true },
+        melody: 'D6 - - - A5 - - - | G5 - F5 - E5 - C5 - | D5 - - - F5 - Bb5 - | A5 - - - E5 - C#5 - | G5 - - - Bb5 - D6 - | C6 - Bb5 - A5 - F5 - | G5 - A5 - Bb5 - D6 - | C#6 - - - E6 - - -',
+        ctr: 'D4 - - - - - - - | E4 - - - - - - - | F4 - - - D4 - - - | E4 - - - C#4 - - - | D4 - - - - - - - | F4 - - - A4 - - - | Bb3 - - - D4 - - - | E4 - - - - - - -' },
+      { chords: ['Dm', 'Bb', 'C', 'A', 'Dm', 'Bb', 'Gm', 'A'], style: { lead: 'brass', ctrInst: 'strings', drums: 'battle', bass: 'drive', pad: 'strings', padVol: 0.7, ostinato: [0, 2, 1, 2, 0, 2, 1, 3], stabs: [0, 6] },
+        melody: 'D5 - - A4 D5 - E5 F5 | G5 - F5 - D5 - Bb4 - | C5 - - G4 C5 - D5 E5 | E5 - - - C#5 - A4 - | D5 - - A4 D5 - F5 A5 | Bb5 - A5 - G5 - F5 - | G5 - - D5 G5 - Bb5 - | A5 - - - C#6 - E6 -',
+        ctr: 'F4 - - - A4 - - - | F4 - - - D4 - - - | E4 - - - G4 - - - | E4 - - - C#4 - - - | F4 - - - A4 - - - | D4 - - - F4 - - - | Bb3 - - - D4 - - - | C#4 - - - E4 - - -' },
+      { chords: ['Bb', 'F', 'Gm', 'D', 'Eb', 'Bb', 'C', 'A'], style: { lead: 'horn', leadVol: 1.25, ctrInst: 'strings', drums: 'taiko', bass: 'root8', pad: 'choir', ostinato: [0, 2, 1, 2, 0, 2, 1, 2], stabs: [0, 3] },
+        melody: 'F5 - Bb5 - D6 - - - | C6 - - - A5 - F5 - | G5 - Bb5 - D6 - - - | F#5 - - - A5 - - - | G5 - Bb5 - Eb6 - D6 C6 | D6 - - - Bb5 - - - | C6 - D6 - E6 - G6 - | E6 - - - C#6 - A5 -',
+        ctr: 'D4 - - - F4 - - - | C4 - - - A3 - - - | Bb3 - - - D4 - - - | A3 - - - F#4 - - - | G4 - - - Bb4 - - - | F4 - - - D4 - - - | E4 - - - G4 - - - | E4 - - - C#4 - - -' },
+    ] },
+  // 暮光營地: the camp at dusk. A guitar picking, an ocarina, a cello underneath and a shaker; then a flute takes
+  // the second half, a little wistful
+  camp: { gain: 1.3, bpm: 92, style: { arp: 'guitar', arpInst: 'harpsi', arpVol: 0.7, bass: 'root4', drums: 'shaker', echo: true, ctrInst: 'cello', ctrVol: 1.2 },
+    parts: [
+      { chords: ['G', 'D/F#', 'Em', 'C', 'G', 'D', 'C', 'D'], style: { lead: 'ocarina' },
+        melody: 'B4 - D5 - G5 - - F#5 | F#5 - E5 - D5 - - - | E5 - G5 - B5 - A5 G5 | G5 - - - E5 - - - | D5 - G5 - B5 - D6 - | C6 - B5 - A5 - F#5 - | E5 - G5 - C6 - B5 A5 | A5 - - - - - . .',
+        ctr: 'G3 - - - - - - - | F#3 - - - - - - - | E3 - - - G3 - - - | C3 - - - E3 - - - | D3 - - - G3 - - - | F#3 - - - A3 - - - | G3 - - - E3 - - - | D3 - - - F#3 - - -' },
+      { chords: ['Em', 'C', 'G', 'D', 'Em', 'C', 'Am7', 'D'], style: { lead: 'flute', pad: 'strings', padVol: 0.5, bell: true },
+        melody: 'B5 - - - G5 - E5 - | E5 - - - G5 - C6 - | B5 - - - D6 - B5 - | A5 - - - F#5 - D5 - | B5 - - - G5 - E5 - | G5 - A5 - B5 - C6 - | D6 - C6 - B5 - A5 - | A5 - - - D5 - . .',
+        ctr: 'E3 - - - - - - - | C3 - - - E3 - - - | G3 - - - B3 - - - | D3 - - - F#3 - - - | E3 - - - G3 - - - | C3 - - - E3 - - - | A2 - - - C3 - - - | D3 - - - - - - -' },
+    ] },
+  // 墓穴圓舞曲: a waltz in the crypts. A harpsichord dances to itself while a choir hums somewhere far off
+  crypt: { gain: 2.0, bpm: 132, per: 3, style: { lead: 'harpsi', leadVol: 1.1, bass: 'waltz', waltzInst: 'harpsi', pad: 'choir', padVol: 0.7, drums: 'waltz', echo: true },
+    parts: [
+      { chords: ['Am', 'Am', 'Dm', 'E', 'Am', 'F', 'Dm', 'E', 'F', 'G', 'C', 'Am', 'Dm', 'E', 'Am', 'E7'],
+        melody: 'E5 - - A5 - B5 | C6 - - B5 A5 - | F5 - - A5 - D6 | B5 - - G#5 - - | E5 - - A5 - C6 | A5 - - F5 - C5 | D5 - F5 - A5 - | G#5 - - - - . | A5 - - C6 - F6 | D6 - - B5 - G5 | E6 - - C6 - G5 | A5 - - - E5 - | F5 - - D5 - A5 | G#5 - B5 - E6 - | C6 - B5 - A5 - | G#5 - - - - .' },
+      { chords: ['F', 'C', 'Dm', 'Am', 'Bb', 'F', 'E', 'E7'], style: { lead: 'celesta', leadVol: 1.2, ctrInst: 'cello', bell: true },
+        melody: 'A5 - - - C6 - | G5 - - - E5 - | F5 - - A5 - D6 | C6 - - - - . | D6 - - Bb5 - F5 | A5 - - C6 - F6 | E6 - D6 - B5 - | G#5 - - - - .',
+        ctr: 'F3 - - - - - | E3 - - - - - | D3 - - - - - | C3 - - - - - | D3 - - - - - | C3 - - - - - | B2 - - - - - | E3 - - - - -' },
+    ] },
+  // 深淵之王: the last boss of the fifth act. An organ, a chanting choir and taiko; a Neapolitan D flat for menace
+  abyssking: { gain: 0.9, bpm: 150, style: { crash: true },
+    parts: [
+      { chords: ['Cm', 'Ab', 'Fm', 'G', 'Cm', 'Db', 'Bb', 'G'], style: { lead: 'brass', ctrInst: 'strings', pad: 'organ', bass: 'drive', drums: 'taiko', ostinato: [0, 0, 2, 0, 1, 0, 2, 3] },
+        melody: 'C5 - - G4 C5 - Eb5 - | Eb5 - D5 - C5 - Ab4 - | F4 - - Ab4 C5 - F5 - | G5 - - - D5 - B4 - | C5 - Eb5 - G5 - C6 - | Db6 - C6 - Ab5 - F5 - | F5 - G5 - Ab5 - Bb5 - | B5 - - - D6 - G5 -',
+        ctr: 'Eb4 - - - G4 - - - | C4 - - - Eb4 - - - | C4 - - - Ab3 - - - | B3 - - - D4 - - - | Eb4 - - - G4 - - - | F4 - - - Ab4 - - - | D4 - - - F4 - - - | D4 - - - B3 - - -' },
+      { chords: ['Ab', 'Eb', 'Fm', 'Cm', 'Db', 'Ab', 'G', 'G7'], style: { lead: 'choir', leadVol: 1.5, ctrInst: 'horn', pad: 'organ', padVol: 0.8, bass: 'gallop', drums: 'epic', ostinato: [0, 1, 2, 1, 0, 1, 2, 1], stabs: [0] },
+        melody: 'C6 - - - Eb6 - - - | Bb5 - - - G5 - - - | Ab5 - - - C6 - - - | G5 - - - Eb5 - - - | F5 - Ab5 - Db6 - - - | C6 - - - Ab5 - Eb5 - | D5 - F5 - G5 - B5 - | D6 - - - F6 - - -',
+        ctr: 'Ab3 - - - C4 - - - | G3 - - - Bb3 - - - | Ab3 - - - F3 - - - | G3 - - - Eb4 - - - | F3 - - - Ab3 - - - | Eb4 - - - C4 - - - | B3 - - - D4 - - - | F4 - - - D4 - - -' },
+    ] },
 };
 const parseLine = (str) => (str || '').replace(/\|/g, ' ').split(/\s+/).filter(Boolean);
+// a song is one part (the old songs) or several played in turn: each part has its own chords, lines and arrangement
+// (style keys given in a part add to the song's). The parts loop, from loopFrom (so an intro plays once).
+function compileSong(s) {
+  return (s.parts || [s]).map((P) => {
+    const per = P.per || s.per || 4, steps = P.chords.length * per * 2;
+    return { per, steps, chords: P.chords, style: { ...(s.style || {}), ...(P === s ? {} : P.style || {}) }, mel: parseLine(P.melody), ctr: parseLine(P.ctr), bass: parseLine(P.bass) };
+  });
+}
 
 // where each instrument sits from left to right
-const PAN = { piano: -0.05, brass: 0.05, horn: 0.25, strings: -0.3, choir: 0, flute: 0.1, ocarina: 0.1, celesta: 0.2, square: 0, pulse: 0.3, pluck: -0.35, bass: 0, pad: 0, bell: 0.35 };
+const PAN = { cello: -0.2, spicc: 0.3, organ: 0, harpsi: -0.25, piano: -0.05, brass: 0.05, horn: 0.25, strings: -0.3, choir: 0, flute: 0.1, ocarina: 0.1, celesta: 0.2, square: 0, pulse: 0.3, pluck: -0.35, bass: 0, pad: 0, bell: 0.35 };
 
+export const SONG_LIST = () => Object.keys(SONGS);
+// what each song is called and where it plays (for the gallery)
+export const SONG_N = {
+  title2: ['遺物深淵 II 主題曲', '標題畫面', 1], seventheme: ['七英雄的主題', '遇見七英雄時', 1], seven: ['七英雄決戰', '挑戰七英雄', 1], camp: ['暮光營地', '營地', 1], crypt: ['墓穴圓舞曲', '地下墓穴', 1], abyssking: ['深淵之王', '第五幕首領', 1],
+  title: ['一代主題曲', '結局的原曲'], town: ['舊營地', '（一代）'], world: ['荒野行軍', '野外'], forest: ['森林', '森林'], dungeon: ['地城', '地城'], dungeon2: ['深層地城', '地城深處'], mine: ['礦坑', '洞窟'],
+  anvil: ['鐵砧', '城鎮'], azurelle: ['水都', '城鎮'], sanctum: ['聖所', '神殿'], sky: ['天空', '天空廢墟'], last: ['最終迷宮', '深淵'], battle: ['戰鬥', '一般戰鬥'], battle2: ['戰鬥二', '地城戰鬥'],
+  boss: ['首領戰', '首領'], victory: ['勝利', '戰鬥勝利'], ending: ['尾聲', '結局'], inn: ['旅店', '旅店'], highland: ['高地', '山路'], seaside: ['海岸', '海岸'], night: ['夜', '夜晚'],
+};
+export const songInfo = (k) => SONGS[k];
 export class Audio {
   constructor() { this.ctx = null; this.vol = { music: 0.6, sfx: 0.8 }; this.song = null; this.nextT = 0; this.step = 0; }
   init() {
@@ -110,7 +203,7 @@ export class Audio {
     if (!name || !SONGS[name]) { this.song = null; this.songOut = null; return; }
     const s = SONGS[name]; this.song = s;
     const out = this.ctx.createGain(); out.gain.value = s.gain || 1; out.connect(this.mus); this.songOut = out;
-    s.mel = parseLine(s.melody); s.ctrL = parseLine(s.ctr);
+    s.P = compileSong(s); s.pi = 0; s.si = 0;
     this.dly.delayTime.value = Math.min(1.4, 60 / s.bpm * 0.75);
     this.step = 0; this.nextT = this.ctx.currentTime + 0.1;
   }
@@ -118,39 +211,48 @@ export class Audio {
     const s = this.song; if (!s || !this.ctx) return;
     const C = this.ctx, e8 = 60 / s.bpm / 2, T = s.transpose || 0;
     while (this.nextT < C.currentTime + 0.15) {
-      const st = this.step, t = this.nextT, per8 = s.per * 2;
-      const totalSteps = s.chords.length * per8;
-      const ci = Math.floor((st % totalSteps) / per8), chord = chordNotes(s.chords[ci].split('/')[0], 3).map((n) => n + T), inBar = st % per8;
-      const S = s.style, sectionStart = st % (per8 * 8) === 0;
+      const P = s.P[s.pi], st = s.si, t = this.nextT, per8 = P.per * 2;
+      const ci = Math.floor(st / per8) % P.chords.length, cname = P.chords[ci], chord = chordNotes(cname.split('/')[0], 3).map((n) => n + T), inBar = st % per8;
+      const slash = cname.includes('/') ? midi(cname.split('/')[1] + '2') : null; // a bass note under the chord (D/F#)
+      const S = P.style, sectionStart = st === 0 || st % (per8 * 8) === 0;
+      const hum = () => (Math.random() - 0.5) * 0.008, vel = (v) => v * (0.9 + Math.random() * 0.2); // a player, not a machine
       // melody, and the counter-melody under it
       const line = (L, inst, vol, send) => {
         if (!L.length) return; const mi = st % L.length, tok = L[mi];
         if (tok && tok !== '-' && tok !== '.') {
-          let len = 1; while (L[(mi + len) % L.length] === '-' && len < 16) len++;
-          const m = midi(tok); if (m) this.voice(inst, freq(m + T), t, len * e8, vol, send);
+          let len = 1; while (L[(mi + len) % L.length] === '-' && len < 32) len++;
+          const m = midi(tok); if (m) this.voice(inst, freq(m + T), t + hum(), len * e8, vel(vol), send);
         }
       };
-      line(s.mel, S.lead || 'square', 0.13, S.echo);
-      line(s.ctrL, S.ctrInst || 'strings', 0.075, false);
+      line(P.mel, S.lead || 'square', (S.leadVol || 1) * 0.13, S.echo);
+      line(P.ctr, S.ctrInst || 'strings', (S.ctrVol || 1) * 0.075, false);
       // arpeggio
       if (S.arp) {
-        const seq = S.arp === 'down' ? [3, 2, 1, 0, 3, 2, 1, 0] : S.arp === 'harp' ? [0, 1, 2, 3, 4, 3, 2, 1] : S.arp === 'battle' ? [0, 1, 2, 1, 0, 1, 2, 1] : S.arp === 'slow' ? [0, -1, 1, -1, 2, -1, 1, -1] : [0, 1, 2, 3, 0, 1, 2, 3];
+        const seq = S.arp === 'down' ? [3, 2, 1, 0, 3, 2, 1, 0] : S.arp === 'harp' ? [0, 1, 2, 3, 4, 3, 2, 1] : S.arp === 'battle' ? [0, 1, 2, 1, 0, 1, 2, 1] : S.arp === 'slow' ? [0, -1, 1, -1, 2, -1, 1, -1] : S.arp === 'guitar' ? [0, 2, 1, 2, 3, 2, 1, 2] : [0, 1, 2, 3, 0, 1, 2, 3];
         const k = seq[inBar % 8];
-        if (k >= 0) { const notes = [...chord.map(n => n + 12), chord[0] + 24]; const n = notes[k % notes.length]; this.voice(S.arp === 'battle' ? 'pulse' : 'pluck', freq(n), t, e8 * (S.arp === 'slow' ? 2 : 0.9), S.arp === 'battle' ? 0.045 : 0.055); }
+        if (k >= 0) { const notes = [...chord.map(n => n + 12), chord[0] + 24]; const n = notes[k % notes.length]; const inst = S.arpInst || (S.arp === 'battle' ? 'pulse' : 'pluck'); this.voice(inst, freq(n), t + hum(), e8 * (S.arp === 'slow' ? 2 : 0.9), vel(S.arp === 'battle' ? 0.045 : (S.arpVol || 1) * 0.055)); }
       }
+      // a string section sawing away at the chord in eighths (battle music)
+      if (S.ostinato) { const pat = S.ostinato, k = pat[inBar % pat.length]; if (k >= 0) { const notes = [chord[0], chord[1], chord[2], chord[0] + 12]; this.voice('spicc', freq(notes[k] + (S.ostOct ?? 12)), t + hum(), e8 * 0.7, vel(0.05) * (inBar % 4 === 0 ? 1.3 : 1)); } }
+      // brass chord stabs on the given eighths
+      if (S.stabs && S.stabs.includes(inBar)) for (const n of chord) this.voice('brass', freq(n + 12), t, e8 * 0.8, 0.045);
       // bass
       if (S.bass) {
-        const r = chord[0] - 12;
+        const r = slash != null ? slash : chord[0] - 12;
         if (S.bass === 'root8' || (S.bass === 'root4' && inBar % 2 === 0)) this.voice('bass', freq(r + (S.bass === 'root8' && inBar % 4 === 3 ? 7 : S.bass === 'root4' && inBar === 6 ? 7 : 0)), t, e8 * (S.bass === 'root4' ? 1.8 : 0.9), 0.16);
         if (S.bass === 'walk' && inBar % 2 === 0) this.voice('bass', freq(r + [0, 4, 7, 9][(inBar / 2) % 4]), t, e8 * 1.8, 0.16);
         if (S.bass === 'gallop') this.voice('bass', freq(r + (inBar % 8 === 6 ? 12 : 0)), t, e8 * 0.6, 0.17);
+        if (S.bass === 'pedal' && inBar === 0) { this.voice('cello', freq(r), t, e8 * per8 * 0.96, 0.09); }
+        if (S.bass === 'waltz') { if (inBar === 0) this.voice('bass', freq(r), t, e8 * 1.8, 0.16); if (inBar === 2 || inBar === 4) for (const n of chord) this.voice(S.waltzInst || 'pluck', freq(n + 12), t + hum(), e8 * 1.2, 0.035); }
+        if (S.bass === 'drive') { this.voice('bass', freq(r + (inBar === 7 ? 7 : 0)), t, e8 * 0.8, 0.17); if (inBar % 4 === 0) this.voice('cello', freq(r + 12), t, e8 * 3.6, 0.05); }
+        if (S.bass === 'line') line(P.bass, 'bass', 0.16, false);
       }
-      // the pad holds the chord for the bar: string section, choir, or the old synth pad
-      if (S.pad && inBar === 0) { const pt = S.pad === true ? 'pad' : S.pad; for (const n of chord) this.voice(pt, freq(n + 12), t, e8 * per8 * 0.98, pt === 'pad' ? 0.035 : 0.03); }
+      // the pad holds the chord for the bar: string section, choir, organ, or the old synth pad
+      if (S.pad && inBar === 0) { const pt = S.pad === true ? 'pad' : S.pad; for (const n of chord) this.voice(pt, freq(n + 12), t, e8 * per8 * 0.98, (S.padVol || 1) * (pt === 'pad' ? 0.035 : pt === 'organ' ? 0.022 : 0.03)); }
       if (S.bell && inBar === 0 && ci % 2 === 0) this.voice('bell', freq(chord[2] + 24), t, e8 * 6, 0.04);
       // drums
       const D = S.drums;
-      if (S.crash && sectionStart && st > 0) this.drum('crash', t, 0.8);
+      if (S.crash && sectionStart && (s.pi > 0 || st > 0)) this.drum('crash', t, 0.8);
       if (D) {
         const b = inBar % 8;
         if (D === 'battle') { if (b % 4 === 0) this.drum('kick', t); if (b % 4 === 2) this.drum('snare', t); this.drum('hat', t, 0.5); if (b === 7) this.drum('snare', t + e8 / 2, 0.5); }
@@ -159,8 +261,16 @@ export class Audio {
         else if (D === 'light') { if (b === 0) this.drum('kick', t, 0.7); if (b === 4) this.drum('snare', t, 0.4); if (b % 2 === 0) this.drum('hat', t, 0.3); }
         else if (D === 'tom') { if (b === 0 || b === 3) this.drum('tom', t); if (b === 6) this.drum('tom', t, 0.6); }
         else if (D === 'anvil') { if (b === 0 || b === 4) this.drum('kick', t); if (b === 2 || b === 6) this.drum('clank', t, 0.6); this.drum('hat', t, 0.25); }
+        // a taiko ensemble: big low drums and rim clicks
+        else if (D === 'taiko') { if (b === 0) this.drum('taiko', t, 1); if (b === 3) this.drum('taiko', t, 0.7); if (b === 4) this.drum('taiko', t, 0.85); if (b === 6) this.drum('taiko', t, 0.6); if (b === 7) this.drum('taiko', t, 0.5); if (b % 2 === 1) this.drum('rim', t, 0.5); if (b === 2 || b === 6) this.drum('snare', t, 0.45); }
+        // the slow songs: a soft timpani at the top of the bar and a swell into every eighth bar
+        else if (D === 'swell') { if (b === 0) this.drum('timp', t, 0.45); if (st % (per8 * 8) === per8 * 7 && b === 0) this.drum('swell', t, 0.7); }
+        // a shaker and a soft kick, for the camp
+        else if (D === 'shaker') { this.drum('shaker', t, b % 2 ? 0.6 : 1); if (b === 0 || b === 5) this.drum('kick', t, 0.45); if (b === 4) this.drum('rim', t, 0.5); }
+        else if (D === 'waltz') { const w = inBar; if (w === 0) this.drum('tom', t, 0.5); if (w === 2 || w === 4) this.drum('shaker', t, 0.7); }
       }
       this.step++; this.nextT += e8;
+      s.si++; if (s.si >= P.steps) { s.si = 0; s.pi++; if (s.pi >= s.P.length) s.pi = Math.min(s.loopFrom || 0, s.P.length - 1); }
     }
   }
   voice(type, f, t, dur, vol, send = false) {
@@ -180,6 +290,21 @@ export class Audio {
       // a section: three saws a few cents apart, softened
       const f1 = lp(Math.min(5000, f * 5), 0.5); for (const d of [-8, 0, 8]) { const o = osc('sawtooth', f, d); vib(o, 0.004, 5 + Math.random()); o.connect(f1); } f1.connect(g);
       env(dur > 1.2 ? 0.25 : 0.06, 0.3);
+    } else if (type === 'cello' || type === 'spicc') {
+      // a cello (bowed, low, a slow swell and a wide vibrato) or the strings playing short and sharp
+      const sp = type === 'spicc', f1 = lp(sp ? Math.min(4200, f * 6) : Math.min(2400, f * 4), sp ? 0.9 : 0.6);
+      for (const d of sp ? [-6, 6] : [-5, 0, 5]) { const o = osc('sawtooth', f, d); if (!sp) vib(o, 0.006, 5.2, 0.25); o.connect(f1); }
+      f1.connect(g);
+      if (sp) env(0.006, 0, Math.max(0.12, dur * 0.9)); else env(dur > 1 ? 0.18 : 0.07, 0.25);
+    } else if (type === 'organ') {
+      // drawbars: the fundamental, the octave, the twelfth and the fifteenth, and a slow rotary wobble
+      const f1 = lp(3200); for (const [m, a] of [[1, 1], [2, 0.6], [3, 0.35], [4, 0.25], [0.5, 0.4]]) { const o = osc('sine', f * m); vib(o, 0.003, 6.2, 0); const h = C.createGain(); h.gain.value = a; o.connect(h); h.connect(f1); }
+      f1.connect(g); env(0.03, 0.2);
+    } else if (type === 'harpsi') {
+      // a harpsichord: a bright plucked buzz that dies quickly, with a second string an octave up
+      const f1 = C.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = Math.min(6000, f * 4); f1.Q.value = 0.6;
+      osc('sawtooth', f).connect(f1); const h = C.createGain(); h.gain.value = 0.35; osc('square', f * 2, 4).connect(h); h.connect(f1); f1.connect(g);
+      env(0.003, 0, Math.max(0.35, Math.min(1.4, dur * 1.3)));
     } else if (type === 'choir') {
       // voices: a buzzy source through two vowel formants ("ah")
       const src = C.createGain(); for (const d of [-6, 6]) { const o = osc('sawtooth', f, d); vib(o, 0.006, 4.6, 0.3); o.connect(src); }
@@ -221,6 +346,19 @@ export class Audio {
   }
   drum(kind, t, v = 1) {
     const C = this.ctx, g = C.createGain(); const out = this.songOut; if (!out) return; g.connect(out);
+    if (kind === 'taiko') {
+      // a big drum: a deep thud with a skin slap on top
+      const o = C.createOscillator(); o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.3);
+      g.gain.setValueAtTime(0.62 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.8); o.connect(g); o.start(t); o.stop(t + 0.85);
+      const n = C.createBufferSource(); n.buffer = this.noise; const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const ng = C.createGain(); ng.gain.setValueAtTime(0.3 * v, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12); n.connect(f); f.connect(ng); ng.connect(out); n.start(t); n.stop(t + 0.15);
+      return;
+    }
+    if (kind === 'swell') {
+      // a reversed cymbal: noise rising for a bar into the next section
+      const d = 60 / this.song.bpm * 4, n = C.createBufferSource(); n.buffer = this.noise; n.loop = true; const f = C.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 3000;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09 * v, t + d); g.gain.linearRampToValueAtTime(0, t + d + 0.05); n.connect(f); f.connect(g); n.start(t); n.stop(t + d + 0.1);
+      return;
+    }
     if (kind === 'kick' || kind === 'tom' || kind === 'timp') {
       const o = C.createOscillator(); const f0 = kind === 'kick' ? 140 : kind === 'tom' ? 220 : 110, f1 = kind === 'kick' ? 40 : kind === 'tom' ? 90 : 70, d = kind === 'timp' ? 0.9 : 0.25;
       o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + (kind === 'timp' ? 0.4 : 0.15));
@@ -228,8 +366,8 @@ export class Audio {
       if (kind === 'timp') { const n = C.createBufferSource(); n.buffer = this.noise; const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400; const ng = C.createGain(); ng.gain.setValueAtTime(0.25 * v, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.3); n.connect(f); f.connect(ng); ng.connect(out); n.start(t); n.stop(t + 0.35); }
     } else {
       const n = C.createBufferSource(); n.buffer = this.noise; const f = C.createBiquadFilter();
-      f.type = kind === 'hat' || kind === 'crash' ? 'highpass' : 'bandpass'; f.frequency.value = kind === 'hat' ? 7000 : kind === 'crash' ? 4500 : kind === 'clank' ? 2500 : 1600; f.Q.value = kind === 'clank' ? 8 : 0.8;
-      const d = kind === 'hat' ? 0.04 : kind === 'crash' ? 1.6 : 0.16; g.gain.setValueAtTime((kind === 'hat' ? 0.07 : kind === 'crash' ? 0.12 : 0.18) * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      f.type = kind === 'hat' || kind === 'crash' || kind === 'shaker' ? 'highpass' : 'bandpass'; f.frequency.value = kind === 'hat' ? 7000 : kind === 'shaker' ? 5200 : kind === 'crash' ? 4500 : kind === 'clank' ? 2500 : kind === 'rim' ? 2200 : 1600; f.Q.value = kind === 'clank' ? 8 : kind === 'rim' ? 4 : 0.8;
+      const d = kind === 'hat' ? 0.04 : kind === 'shaker' ? 0.07 : kind === 'rim' ? 0.05 : kind === 'crash' ? 1.6 : 0.16; g.gain.setValueAtTime((kind === 'hat' ? 0.07 : kind === 'shaker' ? 0.045 : kind === 'rim' ? 0.12 : kind === 'crash' ? 0.12 : 0.18) * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
       n.loop = kind === 'crash'; n.connect(f); f.connect(g); n.start(t); n.stop(t + d + 0.02);
     }
   }

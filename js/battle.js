@@ -168,9 +168,10 @@ export class Battle {
   }
   makeEnemy(eid, pos, suffix = '', opts = {}) {
     const E = ENEMIES[eid];
-    let px = enemyPx(eid, E); if (E.kind !== 'knight' || px.ext) px = px.flip();
     const scale = (E.boss ? 1.45 : 1.35) * (E.scale || 1); // bigger than in Crystal Echoes, so the art reads from the far camera
-    const spr = new VoxelSprite(px, { scale });
+    let spr;
+    if (E.look) spr = personModel(E.look, { scale: 1.5 * (E.scale || 1), battle: true, angle: Math.PI / 2 - 0.45, glow: 0.16 }); // the seven heroes: paper dolls like the party, facing it
+    else { let px = enemyPx(eid, E); if (E.kind !== 'knight' || px.ext) px = px.flip(); spr = new VoxelSprite(px, { scale }); }
     const st = { hp: E.hp, mp: 999, atk: E.atk, def: E.def, mag: E.mag, spr: E.spr, spd: E.spd };
     const bal = balanceFor(opts.mod ? '_' : eid, E, this.G.S.settings.diff); // dungeon monsters all use the general line st.hp = Math.round(st.hp * bal[0]); st.atk = Math.round(st.atk * bal[1]); st.mag = Math.round(st.mag * bal[1]);
     if (opts.hard) for (const k of ['hp', 'atk', 'def', 'mag', 'spr']) st[k] = Math.round(st[k] * opts.hard);
@@ -301,7 +302,7 @@ export class Battle {
   hasKey(k) { return this.allies.some(a => a.key === k); }
   debuffCount(t) { return Object.keys(t.status).filter(k => !['regen', 'haste', 'reflect', 'reraise', 'hidden', 'enraged'].includes(k)).length + Object.values(t.buffs).filter(b => b.v < 0).length; }
   addSprite(u, x, z) {
-    u.spr.mesh.position.set(x, 0, z); if (!u.spr.voxel) u.spr.mesh.rotation.x = -0.12; else if (u.side === 'enemy') u.spr.mesh.rotation.y = 0.4;
+    u.spr.mesh.position.set(x, 0, z); if (!u.spr.voxel) u.spr.mesh.rotation.x = -0.12; else if (u.side === 'enemy' && !u.spr.paperDoll) u.spr.mesh.rotation.y = 0.4;
     u.shadow = blobShadow(u.side === 'enemy' ? 0.3 * u.spr.w : 0.5); u.shadow.position.set(x, 0.02, z);
     this.scene.add(u.spr.mesh, u.shadow);
     u.x = x; u.z = z; u.y = 0; u.ox = 0; u.oy = 0; u.flash = 0;
@@ -1127,7 +1128,7 @@ export class Battle {
     if (!this.inCombo && d > 0) { if (t.side === 'enemy' && this.curActor && this.curActor.side !== 'enemy') this.addGauge((o.weak ? GAUGE.weak : GAUGE.hit) + (wasAlive && t.hp <= 0 ? GAUGE.kill : 0)); else if (t.side === 'party') this.addGauge(GAUGE.hurt); }
     if (t.status.sleep && Math.random() < 0.5) delete t.status.sleep;
     if (t.status.confuse && Math.random() < 0.3) delete t.status.confuse;
-    if (t.side === 'enemy' && t.boss && !t.halfSaid && t.hp > 0 && t.hp <= t.st.hp * 0.5 && BOSS_HALF[t.id]) { t.halfSaid = true; this.msg(`${t.E.name}：「${BOSS_HALF[t.id]}」`); }
+    if (t.side === 'enemy' && t.boss && !t.halfSaid && t.hp > 0 && t.hp <= t.st.hp * 0.5 && (BOSS_HALF[t.id] || t.E.half)) { t.halfSaid = true; this.msg(`${t.E.name}：「${BOSS_HALF[t.id] || t.E.half}」`); }
     if (t.side === 'enemy' && t.traits?.has('enrage') && !t.enraged && t.hp > 0 && t.hp <= t.st.hp * 0.5) { t.enraged = true; t.status.enraged = 99; this.pop(t, '狂暴化！', '#ff4a3a', true); }
     if (t.hp <= 0 && t.side === 'party' && !this.rewindUsed && this.hasKey('gears') && (t.roundHp || 0) > 0) { this.rewindUsed = true; t.hp = Math.max(1, t.roundHp); this.pop(t, '時間倒流！', '#e8d08a', true); }
     if (t.hp <= 0 && t.side === 'party' && t.fx?.survive && !t.survived2) { t.hp = 1; t.survived2 = true; this.pop(t, '不屈！', '#ffb04a'); }
@@ -1365,6 +1366,7 @@ export class Battle {
       else { u.spr.setFrame(BPOSE.strike); this.G.audio.sfx('swing'); }
     } else if (u.side === 'enemy') {
       u.flash = 0.6;
+      if (u.spr.paperDoll) { const magic = S.type !== 'phys'; u.spr.setFrame(magic ? BPOSE.cast : BPOSE.strike); setTimeout(() => u.alive && u.spr.setFrame(BPOSE.idle), 700); }
       let t = 0; while (t < 0.16) { t += await this.G.frame(); u.ox = 0.8 * Math.min(1, t / 0.16); }
     }
   }
@@ -1438,6 +1440,7 @@ export class Battle {
       let sx = 0; if (u.shakeT > 0) { u.shakeT -= dt; sx = Math.sin(u.shakeT * 80) * 0.08; }
       const bob = u.side === 'enemy' && u.alive && !u.broken && (u.E.kind === 'bat' || u.E.kind === 'bird' || u.E.kind === 'wisp') ? 0.6 + Math.sin(this.t * 4 + u.x) * 0.15 : u.side === 'summon' ? 0.4 + Math.sin(this.t * 2) * 0.15 : 0;
       u.spr.tick?.(dt);
+      if (u.E?.aura && u.alive && Math.random() < dt * 22) this.fx.emit({ x: u.x + (u.ox || 0) + (Math.random() - 0.5) * 1.2, y: 0.3 + Math.random() * 2.4, z: u.z + (Math.random() - 0.5) * 0.8, n: 1, color: u.E.aura, speed: 0.3, up: 1.1, life: 1.1, size: 0.2, gravity: -0.5, spread: 0.3 });
       u.spr.mesh.position.set(u.x + (u.ox || 0) + sx, (u.oy || 0) + bob + (u.spr.voxel && u.side === 'party' ? 0 : breathe), u.z);
       if (u.shadow) { u.shadow.position.set(u.x + (u.ox || 0), 0.02, u.z); u.shadow.visible = u.spr.mesh.visible && !u.jumping; }
       if (u.rankRing) { u.rankRing.visible = u.alive && u.spr.mesh.visible; u.rankRing.position.x = u.x + (u.ox || 0); u.rankRing.rotation.z += dt * 0.8; }

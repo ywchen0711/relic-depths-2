@@ -14,6 +14,9 @@ import { BESTIARY_NEW, PREVIEW } from './monsters.js?v=1';
 import { FAM_N, WTYPES } from './content.js?v=1';
 import { ACTS } from './dungeon.js?v=1';
 import { jewelIcon, runeIcon, bagIcon, signatureColors } from './art2.js?v=1';
+import { SEVEN, SEVEN_ORDER, FORM_N } from './seven.js?v=1';
+import { SKILLS } from './data.js?v=1';
+import { Audio, SONG_LIST, SONG_N, songInfo } from './audio.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -68,7 +71,7 @@ const lookWith = (cls, eq) => paperLook({ heroes: { [cls]: { equip: eq } } }, cl
 // ---------------------------------------------------------------- tabs
 const TABS = [
   ['cls', '職業角色', classesTab], ['face', '表情與動作', facesTab], ['gear', '換裝', outfitsTab],
-  ['mon', '怪物', monstersTab], ['item', '裝備物品', itemsTab], ['ba', '一代 vs 二代', beforeAfterTab],
+  ['seven', '七英雄', sevenTab], ['mon', '怪物', monstersTab], ['item', '裝備物品', itemsTab], ['music', '音樂', musicTab], ['ba', '一代 vs 二代', beforeAfterTab],
 ];
 async function show(id) {
   for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.t === id);
@@ -183,4 +186,47 @@ async function beforeAfterTab(m) {
   m.innerHTML = `<h2>一代 vs 二代</h2><p class="sub">同一場戰鬥、同一個營地，左邊是一代，右邊是二代。</p>
     <div class="ba"><div class="card"><img src="art/rd1_battle.jpg"><b>一代</b><i>白色紙邊、人物較小、畫面偏霧</i></div><div class="card"><img src="art/rd2_battle.jpg"><b>二代</b><i>深色墨線、人物放大、霧變淡</i></div>
     <div class="card"><img src="art/rd1_class.jpg"><b>一代</b></div><div class="card"><img src="art/rd2_class.jpg"><b>二代</b></div></div>`;
+}
+
+// ---------------------------------------------------------------- the seven heroes
+async function sevenTab(m) {
+  let h = '<h2>七英雄</h2><p class="sub">很久以前走進深淵、又以另一種樣子回來的七位英雄。他們在地城各層之間遊蕩，地圖上看得到他們走來走去；隊伍每打一場戰鬥，他們就跟著成長一點，等級越高越往深處走。碰到他們就能挑戰。被打倒的英雄會離開去休養，之後以下一個形態回來（甦醒→覺醒→狂化→終焉），招式也會變多；打贏你們的話，他們會變得更強。</p>';
+  for (const id of SEVEN_ORDER) {
+    const H = SEVEN[id], L = H.look;
+    const forms = H.acts.map((a, i) => `<span class="tag" style="color:${['#e8e0d0', '#8ac8ff', '#ff8a4a', '#ff3a6a'][i]}">${FORM_N[i]}</span> ${a.map(x => SKILLS[x[0]]?.name).filter(Boolean).join('、')}`).join('<br>');
+    h += `<div class="cls"><header><b style="color:${H.aura}">${H.title}${H.n}</b><span>${H.full}・初登場 Lv ${H.lv}・弱點 ${H.weak.map((w) => EL7[w] || w).join('、')}</span></header>
+      <div class="row">${card(img(renderPortrait(L, 'full'), 110), '正面')}${card(img(renderPortrait(L, 'back'), 110), '背面')}${card(img(renderPortrait(L, 'battle'), 110), '戰鬥')}${card(img(renderPortrait(L, 'face', 'fierce'), 80), '頭像')}
+      <div class="card" style="text-align:left;max-width:520px;flex:1"><i style="font-size:13px;color:var(--ink)">${H.bio}</i><div style="margin-top:6px;font-size:12px">${forms}</div><div style="margin-top:6px;font-size:12px;color:var(--dim)">「${H.lines[0]}」</div></div></div></div>`;
+    m.innerHTML = h + '<div id="status">繪製中…</div>'; await tick();
+  }
+  m.innerHTML = h;
+}
+
+// ---------------------------------------------------------------- music: every song, played by the game's own synthesiser
+let AU = null, AN = null, playing = null;
+const EL7 = { fire: '火', ice: '冰', thunder: '雷', water: '水', wind: '風', earth: '土', light: '光', dark: '暗', sword: '劍', spear: '槍', bow: '弓', dagger: '短劍', axe: '斧' };
+async function musicTab(m) {
+  const list = SONG_LIST(), fresh = list.filter((k) => SONG_N[k]?.[2]), old = list.filter((k) => !SONG_N[k]?.[2]);
+  const inst = (k) => { const S = songInfo(k), set = new Set(); for (const P of S.parts || [S]) { const st = { ...(S.style || {}), ...(P.style || {}) }; for (const x of [st.lead, st.ctrInst, st.pad === true ? 'pad' : st.pad, st.arpInst || (st.arp ? 'pluck' : null), st.ostinato ? 'spicc' : null, st.stabs ? 'brass' : null, st.drums]) if (x) set.add(x); } return [...set]; };
+  const IN = { strings: '弦樂', cello: '大提琴', spicc: '斷奏弦樂', brass: '銅管', horn: '法國號', choir: '合唱', organ: '管風琴', harpsi: '大鍵琴', celesta: '鋼片琴', bell: '鐘', flute: '長笛', ocarina: '陶笛', piano: '鋼琴', pluck: '撥弦', pulse: '脈衝', square: '方波', pad: '合成鋪底', taiko: '太鼓', battle: '戰鼓', epic: '定音鼓', march: '進行曲鼓', light: '輕鼓', tom: '通鼓', anvil: '鐵砧', swell: '定音鼓與漸強鈸', shaker: '沙鈴', waltz: '圓舞曲' };
+  const row = (k) => { const S = songInfo(k), N = SONG_N[k] || [k, ''], parts = (S.parts || [S]).length, bars = (S.parts || [S]).reduce((a, P) => a + P.chords.length, 0);
+    return `<div class="card song" data-k="${k}" style="text-align:left;cursor:pointer">${N[2] ? '<span class="new">NEW</span>' : ''}<b style="margin-top:${N[2] ? 12 : 0}px">▶ ${N[0]}</b><i>${N[1]}・${S.bpm} BPM・${S.per === 3 ? '3/4 拍' : '4/4 拍'}・${parts} 段 ${bars} 小節</i><i>${inst(k).map((x) => IN[x] || x).join('、')}</i></div>`; };
+  m.innerHTML = `<h2>音樂</h2><p class="sub">遊戲裡所有的音樂都是程式即時合成演奏的（Web Audio），沒有音檔。二代新寫了六首，並且升級了合成器：大提琴、斷奏弦樂、管風琴、大鍵琴、太鼓、沙鈴、反向鈸，樂曲可以分成好幾段、每段換配器，演奏時加了一點人味（時間和力度的微小變化）。點一首來聽，再點一次停止。</p>
+    <canvas id="viz" width="900" height="90" style="width:100%;max-width:900px;height:90px;background:#120d16;border:1px solid var(--line);border-radius:10px;display:block;margin:6px 0 14px"></canvas>
+    <h3>二代新曲</h3><div class="grid" style="--w:260px">${fresh.map(row).join('')}</div><h3>一代沿用</h3><div class="grid" style="--w:260px">${old.map(row).join('')}</div>`;
+  const viz = m.querySelector('#viz'), g = viz.getContext('2d');
+  m.querySelectorAll('.song').forEach((el) => el.onclick = () => {
+    if (!AU) { AU = new Audio(); AU.init(); AN = AU.ctx.createAnalyser(); AN.fftSize = 2048; AU.master.connect(AN); AU.setVol(0.9, 0.5); }
+    AU.ctx.resume();
+    const k = el.dataset.k, stop = playing === k; playing = stop ? null : k; AU.music(stop ? null : k);
+    m.querySelectorAll('.song').forEach((e) => { e.style.borderColor = e.dataset.k === playing ? 'var(--gold)' : ''; e.querySelector('b').textContent = (e.dataset.k === playing ? '■ ' : '▶ ') + (SONG_N[e.dataset.k]?.[0] || e.dataset.k); });
+  });
+  const data = new Uint8Array(1024);
+  const draw = () => {
+    if (!document.body.contains(viz)) { if (AU && playing) { AU.music(null); playing = null; } return; }
+    g.fillStyle = '#120d16'; g.fillRect(0, 0, viz.width, viz.height);
+    if (AN) { AN.getByteFrequencyData(data); const n = 120; for (let i = 0; i < n; i++) { const v = data[Math.floor(Math.pow(i / n, 1.8) * 700) + 2] / 255, x = i * viz.width / n; g.fillStyle = `hsl(${40 - v * 40}, 80%, ${30 + v * 40}%)`; g.fillRect(x + 1, viz.height - v * viz.height, viz.width / n - 2, v * viz.height); } }
+    requestAnimationFrame(draw);
+  };
+  draw();
 }
