@@ -1,7 +1,7 @@
 // Monster art at twice the old resolution, so every creature reads at a glance: the turtle has a domed shell of
 // plates and a beaked head, the bird has feathers and talons, the fish has fins and scales. Same colour options
 // as before (body, belly, wing, eye...), all facing left; px.res = 2 keeps them the same size on screen.
-import { Px, ramp, shade, mix, rnd, registerMonster } from './pixel.js?v=1';
+import { Px, ramp, shade, mix, rnd, registerMonster } from './pixel.js?v=2';
 import './monsters.js?v=1'; // the old art registers first, so these replace it
 
 const OL = '#1c1424';

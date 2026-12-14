@@ -1,6 +1,6 @@
 // Relic Depths II: the windows for the new systems, added to the UI class like menus.js does:
 // rows in the formation, skill runes, the paragon board and enchanting at the smith.
-import { UI, portrait } from './ui.js?v=2';
+import { UI, portrait } from './ui.js?v=3';
 import { HEROES, SKILLS, GEAR, ITEMS } from './data.js?v=1';
 import { skillsOf, artsOf, spellsOf } from './party.js?v=1';
 import { rowOf, setRow, ROW_N, ROW_TEXT, SRUNES, runeOf, socketSkillRune, withRune, baseSkill, COMBOS, clsOfHero, PARAGON, PARAGON_NEXT, paragon, spendParagon, resetParagon } from './tactics.js?v=1';

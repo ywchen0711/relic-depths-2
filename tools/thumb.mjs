@@ -23,7 +23,7 @@ await page.screenshot({ path: out + '/3camp.png' });
 await page.evaluate(async () => { const P = await import('/js/party.js?v=1'); for (const c of ['paladin', 'sorc', 'ranger']) try { P.addHero(CE.S, c, 10); } catch (e) {} CE.S.settings.auto = false; CE.ui.hud(); });
 const ids = await page.evaluate(async () => { const D = await import('/js/data.js?v=1'); return Object.keys(D.ENEMIES).filter(k => k.startsWith('m_')).slice(0, 400); });
 console.log('enemies', ids.length, ids.slice(0, 50).join(' '));
-page.evaluate(() => { CE.fight({ troop: ['m_gkn3', 'm_wyg3', 'm_shg2', 'm_gkn2'], bg: 'forest', random: true }); });
+page.evaluate((t) => { CE.fight({ troop: t, bg: 'forest', random: true }); }, (process.argv[3] || 'm_gkn3,m_wyg3,m_shg2,m_gkn2').split(','));
 await sleep(9000);
 await page.evaluate(() => { document.getElementById('battle').style.visibility = 'hidden'; });
 await sleep(300);

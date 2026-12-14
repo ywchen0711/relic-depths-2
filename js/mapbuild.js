@@ -1,7 +1,7 @@
 // Turns a map definition (ASCII grid + marks) into a lit 3D diorama.
 import { easeBack } from './voxel.js?v=1';
 import * as THREE from '../lib/three.module.min.js';
-import { tileTex, propPx, propCanvas, texFrom, Px, ramp, shade, rnd, reseed, personFrame } from './pixel.js?v=1';
+import { tileTex, propPx, propCanvas, texFrom, Px, ramp, shade, rnd, reseed, personFrame } from './pixel.js?v=2';
 import { Sprite, waterMaterial, blobShadow, spriteMaterial, depthMat } from './render.js?v=1';
 import { SHRINES } from './shrines.js?v=1';
 

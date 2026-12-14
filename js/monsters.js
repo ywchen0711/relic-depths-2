@@ -1,6 +1,6 @@
 // The big bestiary: classic RPG monster types (original names and art), each with recoloured cousins
 // that get stronger, the way monster families grow in old console RPGs.
-import { Px, ramp, shade, mix, rnd, registerMonster } from './pixel.js?v=1';
+import { Px, ramp, shade, mix, rnd, registerMonster } from './pixel.js?v=2';
 import { ENEMIES, SKILLS } from './data.js?v=1';
 
 // ---------------------------------------------------------------- art (all face left; battle flips them)

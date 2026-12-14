@@ -1,6 +1,7 @@
 // Pixel art made in code: characters, monsters, tiles and props, all drawn on small canvases.
 import * as THREE from '../lib/three.module.min.js';
 import { hdCanvas, hdTexture, hdProp } from './hdtex.js?v=1';
+import { MART, ATLAS } from './monsterart.js?v=1';
 
 let seed = 1234;
 export const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -541,7 +542,28 @@ MON.mech = (c) => {
 };
 function scaleUp(p, k) { if (k === 1) return p; const o = new Px(p.w * k, p.h * k); for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) o.d[y * o.w + x] = p.get(x / k | 0, y / k | 0); return o; }
 export function registerMonster(kind, f) { MON[kind] = f; }
-export function monsterPx(kind, colors) { reseed(kind.length * 977 + (colors.body || '').length * 31 + 7); return MON[kind](colors); }
+export function monsterPx(kind, colors) {
+  if (ATLAS && MART.kind[kind] != null) return artPx(MART.kind[kind], kind); // summons and minions: their family's tile
+  reseed(kind.length * 977 + (colors.body || '').length * 31 + 7); return MON[kind](colors);
+}
+// ---------------------------------------------------------------- monster art from the tile atlas (monsterart.js)
+// Every tile is 32x32 at the same scale, so big families get bigger pixels (a lower res) to stand taller than small ones.
+const BIG = new Set(['dragon', 'hydra', 'ogre', 'golem', 'tree', 'beast', 'serpent', 'octopus', 'lord', 'mech']);
+const SMALL = new Set(['slime', 'bat', 'wisp', 'rabbit', 'eye', 'bomb', 'frog', 'plant', 'mushroom', 'insect', 'spider', 'puddle', 'gelstack', 'rootling', 'pudding', 'mimic']);
+const artCache = new Map();
+function artPx(cell, kind) {
+  const key = cell + '|' + kind; let p = artCache.get(key); if (p) return p;
+  const [x0, y0, x1, y1] = MART.bb[cell], cx = (cell % MART.cols) * 32, cy = (cell / MART.cols | 0) * 32, A = ATLAS, h2 = (v) => v.toString(16).padStart(2, '0');
+  p = new Px(x1 - x0, y1 - y0);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = ((cy + y) * A.width + cx + x) * 4; if (A.data[i + 3] < 128) continue;
+    p.d[(y - y0) * p.w + x - x0] = '#' + h2(A.data[i]) + h2(A.data[i + 1]) + h2(A.data[i + 2]);
+  }
+  p.res = BIG.has(kind) ? 0.92 : SMALL.has(kind) ? 1.35 : 1.12; p.ext = true;
+  artCache.set(key, p); return p;
+}
+// a monster's own art: its tile if it has one, else the drawn art of its kind. ext = true: a tile (knights' tiles also face left)
+export function enemyPx(id, E) { const c = ATLAS ? MART.map[id] : null; return c != null ? artPx(c, E.kind) : monsterPx(E.kind, E.colors); }
 
 // ======================================================================
 // Tiles: 32x32 textures for the dioramas.

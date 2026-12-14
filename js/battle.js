@@ -4,7 +4,7 @@ import { keyReward, keyDrop, keyLine } from './rift.js?v=1';
 import { balanceFor } from './balance.js?v=1';
 import * as THREE from '../lib/three.module.min.js';
 import { Sprite, Particles, skyDome, blobShadow } from './render.js?v=1';
-import { battleSheet, monsterPx, propPx, propCanvas, tileTex, texFrom, BPOSE } from './pixel.js?v=1';
+import { battleSheet, monsterPx, enemyPx, propPx, propCanvas, tileTex, texFrom, BPOSE } from './pixel.js?v=2';
 import { VoxelSprite } from './voxel.js?v=1';
 import { personModel, renderPortrait } from './paperdoll.js?v=1';
 import { HEROES, ECHOES, SKILLS, GEAR, ENEMIES, ITEMS, SUMMONS, ELEM, WPN, ICON, ELEM_COLOR, PASSIVES } from './data.js?v=1';
@@ -168,7 +168,7 @@ export class Battle {
   }
   makeEnemy(eid, pos, suffix = '', opts = {}) {
     const E = ENEMIES[eid];
-    let px = monsterPx(E.kind, E.colors); if (E.kind !== 'knight') px = px.flip();
+    let px = enemyPx(eid, E); if (E.kind !== 'knight' || px.ext) px = px.flip();
     const scale = (E.boss ? 1.45 : 1.35) * (E.scale || 1); // bigger than in Crystal Echoes, so the art reads from the far camera
     const spr = new VoxelSprite(px, { scale });
     const st = { hp: E.hp, mp: 999, atk: E.atk, def: E.def, mag: E.mag, spr: E.spr, spd: E.spd };

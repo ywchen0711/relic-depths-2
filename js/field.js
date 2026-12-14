@@ -5,7 +5,7 @@ import { parseMap, buildMap, groundAt } from './mapbuild.js?v=1';
 import { Sprite, blobShadow, skyDome, Particles, Motes } from './render.js?v=1';
 import { isPaper } from './voxel.js?v=1';
 import { personModel } from './paperdoll.js?v=1';
-import { personSheet, Px, ramp, texFrom, propPx } from './pixel.js?v=1';
+import { personSheet, Px, ramp, texFrom, propPx } from './pixel.js?v=2';
 import { HEROES, ECHOES } from './data.js?v=1';
 const FAR_VIEW = 1.4; // the field camera is pulled back to show more of the dungeon around the party
 

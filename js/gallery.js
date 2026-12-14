@@ -9,7 +9,7 @@ import { RUNES, runeColor } from './runes.js?v=1';
 import { paperLook, gearLook, gearAccent } from './party.js?v=1';
 import { renderPortrait, FACES } from './paperdoll.js?v=1';
 import { renderWeaponIcon } from './voxel.js?v=1';
-import { monsterPx } from './pixel.js?v=1';
+import { monsterPx, enemyPx } from './pixel.js?v=2';
 import { BESTIARY_NEW, PREVIEW } from './monsters.js?v=1';
 import { FAM_N, WTYPES } from './content.js?v=1';
 import { ACTS } from './dungeon.js?v=1';
@@ -122,8 +122,8 @@ async function monstersTab(m) {
   const bosses = [...new Set([...ACTS.map((a) => a.boss), 'deadking', 'tgoblin'])].filter((id) => ENEMIES[id]);
   const fams = {};
   for (const id of BESTIARY_NEW) { const E = ENEMIES[id]; (fams[E.fam || 'other'] ||= []).push(id); }
-  const pic = (id) => { try { const c = monsterPx(ENEMIES[id].kind, ENEMIES[id].colors).canvas(); c.className = 'pix'; return c; } catch (e) { return document.createElement('canvas'); } };
-  m.innerHTML = `<h2>怪物</h2><p class="sub">共 ${BESTIARY_NEW.length} 種一般怪物和 ${bosses.length} 位首領。🆕 是二代新增的造型。</p><div id="mons"></div>`;
+  const pic = (id) => { try { const px = enemyPx(id, ENEMIES[id]), c = px.canvas(px.ext ? 3 : 1); c.className = 'pix'; return c; } catch (e) { return document.createElement('canvas'); } };
+  m.innerHTML = `<h2>怪物</h2><p class="sub">共 ${BESTIARY_NEW.length} 種一般怪物和 ${bosses.length} 位首領。🆕 是二代新增的造型。怪物圖採用 <a href="https://opengameart.org/content/dungeon-crawl-32x32-tiles-supplemental" target="_blank">Dungeon Crawl Stone Soup</a> 的開源圖塊（CC0），感謝 Crawl 的美術們。</p><div id="mons"></div>`;
   const box = $('#mons');
   const section = async (title, ids, big) => {
     const t = document.createElement('h3'); t.textContent = `${title}（${ids.length}）`; box.appendChild(t);

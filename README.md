@@ -3,7 +3,7 @@
 《遺物深淵》的續作。回合制的打寶 RPG：從營地出發，深入隨機生成的廣大地圖和地城，打倒魔物、撿起寶物，再回營地整理裝備、分配技能，往更深的地方前進。一代的十種職業、八十棵技能樹、寶物系統（暗金、套裝、符文之語、傳奇特效、秘境）和紙娃娃換裝全部保留。
 
 **線上遊玩：** https://ywchen0711.github.io/relic-depths-2/
-**美術圖鑑：** https://ywchen0711.github.io/relic-depths-2/gallery.html （所有職業、表情、動作、換裝、怪物和裝備物品，都是遊戲程式即時畫出來的）
+**美術圖鑑：** https://ywchen0711.github.io/relic-depths-2/gallery.html （所有職業、表情、動作、換裝、怪物和裝備物品）
 
 ## 二代新增
 
@@ -13,6 +13,7 @@
 - 表情從三種（平常、眨眼、受傷）變成八種：勝利、攻擊、詠唱、虛弱、倒下。戰鬥中會隨動作自動切換。
 - 暗金和套裝穿在身上有專屬配色（每件暗金一組深色底＋亮色點綴，套裝是綠金色），神話和混沌底材也有自己的顏色，一眼就看得出來。
 - 戒指、項鍊、符文和道具都有新畫的圖示。
+- 怪物改用開源的 [Dungeon Crawl Stone Soup](https://opengameart.org/content/dungeon-crawl-32x32-tiles-supplemental) 圖塊（CC0，不需署名，但在此感謝 Crawl 的美術們）。每種怪物各有自己的圖；帶屬性字首的變種（炎、霜、雷…）用同族的圖加上屬性色。對照表在 `tools/monsterart/mapping.py`，重建圖集用 `tools/monsterart/build.py`。
 
 ### 陣型：前排與後排
 

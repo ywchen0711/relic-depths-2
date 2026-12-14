@@ -9,9 +9,9 @@ import { STATE_N, STATE_DESC, REACTIONS, PAIRS, huntText, NEW_ECHOES } from './d
 import { SETS, setBonusFx as setBonus, lootLines, RARITY, rollLines, lootLevel, awaken, socketItem, setAspect, insertRune, UNIQUES, BASES, AFFIX_LIST, previewGear, canWear, treeLabel } from './loot.js?v=1';
 import { RUNES, RUNEWORDS, runeColor, runeFx, matchRuneword, runewordsFor, runeStr, maxSockets, sockKind, RW_SLOT_N } from './runes.js?v=1';
 import { CLASSES, TREES } from './classes.js?v=1';
-import { monsterPx } from './pixel.js?v=1';
+import { monsterPx, enemyPx } from './pixel.js?v=2';
 import { PREVIEW } from './monsters.js?v=1';
-import { personSheet, battleSheet } from './pixel.js?v=1';
+import { personSheet, battleSheet } from './pixel.js?v=2';
 import { lookOf } from './field.js?v=1';
 import { renderWeaponIcon, setDepth } from './voxel.js?v=1';
 import { renderPortrait } from './paperdoll.js?v=1';
@@ -716,7 +716,7 @@ export class UI {
     const fresh0 = (id) => !(kills[id]) && !S.flags['seen_' + id] && PREVIEW.has(id);
     const list = Object.keys(ENEMIES).filter(id => !id.endsWith('_trial')).sort((a, b) => (fresh0(b) - fresh0(a)) || ENEMIES[a].lv - ENEMIES[b].lv);
     const met = list.filter(id => kills[id] || S.flags['seen_' + id]).length;
-    const pic = (id) => { try { const E = ENEMIES[id]; const px = monsterPx(E.kind, E.colors); return px.canvas(px.res === 2 ? 2 : 3).toDataURL(); } catch (e) { return ''; } };
+    const pic = (id) => { try { const E = ENEMIES[id]; const px = enemyPx(id, E); return px.canvas(px.ext ? 3 : px.res === 2 ? 2 : 3).toDataURL(); } catch (e) { return ''; } };
     const known = (id) => kills[id] || S.flags['seen_' + id] || PREVIEW.has(id);
     await this.choose(list.map((id, n) => { const k = kills[id] || 0, E = ENEMIES[id], fresh = !k && !S.flags['seen_' + id] && PREVIEW.has(id); return { label: known(id) ? E.name + (fresh ? ' <span style="color:#7affa0;font-size:11px">NEW</span>' : '') : '？？？', sub: `Lv ${E.lv}${k ? '　' + k : ''}` }; }), {
       title: `怪物圖鑑　${met}/${list.length}`, cls: 'items', info: (n) => {
