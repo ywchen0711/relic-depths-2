@@ -481,7 +481,9 @@ class Game {
     this.field.player.root.visible = true;
     this.mode = 'field'; this.ui.hud();
     await this.ui.fade(0, 500);
-    await this.ui.say('長老 馬庫斯', `歡迎來到暮光營地，年輕的${CLASSES[cls].name}。\n深淵在南方張開了大口，魔物帶著古代的寶物四處遊蕩。\n往南走就是第一幕「腐朽荒野」。\n\n營地裡可以買賣裝備、賭博、招募其他職業的夥伴。\n按選單可以分配技能點數和屬性點數。`, 'oldman');
+    await this.ui.say('長老 馬庫斯', `歡迎回到暮光營地，年輕的${CLASSES[cls].name}。\n深淵之王倒下的那一夜，祂的王冠碎成了碎片，把大地撕出一道道裂縫——我們叫它「裂界」。
+荒野變得比以前廣大好幾倍，到處是古老的神殿和詛咒的寶箱。\n往南走就是第一幕「腐朽荒野」。\n\n營地裡可以買賣裝備、賭博、招募其他職業的夥伴。\n按選單可以分配技能點數、調整前後排陣型、鑲技能符石。
+兩個搭檔職業一起上場，還能放出連攜技。`, 'oldman');
     this.save();
   }
   async ending() {

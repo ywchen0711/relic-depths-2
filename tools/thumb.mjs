@@ -1,0 +1,33 @@
+// node tools/tour.mjs <outdir> : screenshots title, class select, camp and a battle
+import { createRequire } from 'module';
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const out = process.argv[2];
+const browser = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage(); await page.setViewport({ width: 1280, height: 720 });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => m.type() === 'error' && errs.push(m.text()));
+await page.setRequestInterception(true);
+page.on('request', req => { const u = new URL(req.url()); if (u.hostname !== 'local.test') return req.respond({ status: 404, body: '' });
+  const f = path.join(ROOT, decodeURIComponent(u.pathname)); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return req.respond({ status: 404, body: '' });
+  req.respond({ status: 200, body: fs.readFileSync(f), contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' }[path.extname(f)] }); });
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+await page.goto('http://local.test/index.html'); await sleep(3000);
+await page.screenshot({ path: out + '/1title.png' });
+await page.evaluate(() => document.querySelector('#title button[data-v=new]').click()); await sleep(2500);
+await page.screenshot({ path: out + '/2class.png' });
+await page.keyboard.press('KeyZ'); await sleep(3000);
+for (let i = 0; i < 8; i++) { await page.keyboard.press('KeyZ'); await sleep(400); }
+await page.screenshot({ path: out + '/3camp.png' });
+await page.evaluate(async () => { const P = await import('/js/party.js?v=1'); for (const c of ['paladin', 'sorc', 'ranger']) try { P.addHero(CE.S, c, 10); } catch (e) {} CE.S.settings.auto = false; CE.ui.hud(); });
+const ids = await page.evaluate(async () => { const D = await import('/js/data.js?v=1'); return Object.keys(D.ENEMIES).filter(k => k.startsWith('m_')).slice(0, 400); });
+console.log('enemies', ids.length, ids.slice(0, 50).join(' '));
+page.evaluate(() => { CE.fight({ troop: ['m_gkn3', 'm_wyg3', 'm_shg2', 'm_gkn2'], bg: 'forest', random: true }); });
+await sleep(9000);
+await page.evaluate(() => { document.getElementById('battle').style.visibility = 'hidden'; });
+await sleep(300);
+await page.screenshot({ path: out + '/thumb_raw.png' });
+console.log(await page.evaluate(() => Object.keys(CE.S.heroes || {}).join(',')));
+console.log(errs.join('\n'));
+await browser.close();
