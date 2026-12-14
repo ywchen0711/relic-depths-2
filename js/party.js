@@ -3,6 +3,7 @@ import { HEROES, ECHOES, PASSIVES, SKILLS, ITEMS, GEAR, EXP_NEXT, AP_CAP, BOND_E
 import { APT, WTYPES, ARTS_BY_TYPE, MASTERY_AT, MASTERY_OLD, mergeFx } from './content.js?v=1';
 import { setBonusFx, register } from './loot.js?v=1';
 import { signatureColors } from './art2.js?v=1';
+import { paragonBonus, addParagonExp } from './tactics.js?v=1';
 import { CLASSES, TREES, SKILL_INFO, SKILL_MAX, SYNERGY } from './classes.js?v=1';
 
 export const EQUIP_SLOTS = ['R', 'L', 'head', 'body', 'arms', 'waist', 'legs', 'feet', 'back', 'acc1', 'acc2'];
@@ -112,6 +113,8 @@ export function heroStats(S, id) {
   const on = h.on || [];
   const mul = { p_hp10: ['hp', 0.1], p_hp20: ['hp', 0.2], p_mp10: ['mp', 0.1], p_mp20: ['mp', 0.2], p_atk10: ['atk', 0.1], p_atk20: ['atk', 0.2], p_mag10: ['mag', 0.1], p_def10: ['def', 0.1], p_spr10: ['spr', 0.1], p_spd10: ['spd', 0.1] };
   for (const p of on) if (mul[p]) st[mul[p][0]] = Math.round(st[mul[p][0]] * (1 + mul[p][1]));
+  // paragon points are shared by every hero
+  if (S.paragon) for (const k of ['atk', 'mag', 'hp', 'def', 'spr', 'spd']) { const b = paragonBonus(S, k); if (b) st[k] = Math.round(st[k] * (1 + b)); }
   st.hp = Math.min(9999, st.hp); st.mp = Math.min(999, st.mp);
   return st;
 }
@@ -257,6 +260,7 @@ export function gainExp(S, amount) {
     const h = S.heroes[id], leadLv = S.heroes[S.lead]?.lv || h.lv, catchUp = !isLead(S, id) && h.lv < leadLv - 3 ? 2 : 1;
     const share = Math.floor((S.party.includes(id) ? amount : amount * 0.5) * catchUp);
     if (S.party.includes(id) && h.hp <= 0) continue;
+    if (h.lv >= 99) { const n = addParagonExp(S, share); if (n) ups.push([id, 99, [`巔峰等級提升到 ${S.paragon.lv}！巔峰點數 +${n}`]]); continue; } // level 99: experience goes to the paragon bar
     h.exp += share;
     while (h.lv < 99 && h.exp >= EXP_NEXT(h.lv)) {
       h.exp -= EXP_NEXT(h.lv);

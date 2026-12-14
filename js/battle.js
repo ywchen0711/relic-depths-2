@@ -1,4 +1,5 @@
 // Turn-based battles: a timeline, break shields, Full Break -> Extra Phase -> Resonance, summons and limits.
+import { rowOf, threatWeight, REACH, combosFor, comboPow, COMBO_MAX, GAUGE, withRune, rollSkillRune, paragonBonus, ROW_N } from './tactics.js?v=1';
 import { keyReward, keyDrop, keyLine } from './rift.js?v=1';
 import { balanceFor } from './balance.js?v=1';
 import * as THREE from '../lib/three.module.min.js';
@@ -15,6 +16,7 @@ import { rollItem } from './loot.js?v=1';
 import { rollRune, runeColor, PROC_ON } from './runes.js?v=1';
 import { scaleTo, MODS } from './dungeon.js?v=1';
 import { MINIONS, CLASSES } from './classes.js?v=1';
+const combosForParty = (b) => b.party.filter(u => u.alive).flatMap(u => combosFor(u, b.allies));
 const MSLOTS = [[0.9, -2.2], [1.1, -0.5], [0.9, 1.3], [-0.5, -1.5], [-0.3, 0.4], [-0.5, 2.2]];
 // big minions stand far from the camera so they never hide the others
 const minionSlot = (used, big) => (big ? [0, 3, 1, 4, 2, 5] : [1, 4, 2, 5, 0, 3]).find(j => !used.has(j)) ?? 0; // where minions stand, in front of the party
@@ -127,14 +129,16 @@ export class Battle {
       const look = lookOf(id);
       const spr = personModel(look, { scale: 1.25, battle: true, angle: -Math.PI / 2 + 0.45, glow: 0.12 });
       const fx = gearFx(this.S, id), hs = hands(this.S, id), shields = shieldOf(this.S, id);
-      const u = { side: 'party', id, name: HEROES[id].name, hero: id, lv: h.lv, st, hp: Math.max(0, Math.min(h.hp, st.hp)), mp: Math.min(h.mp, st.mp), wpn: hs[0].type, hands: hs, fx, on: h.on || [], echo: h.echo, limit: h.limit || 0, buffs: {}, status: {}, spr, home: slots[i], survived: false, color: HEROES[id].color, immuneSet: new Set(fx.immune || []), block: Math.min(0.6, shields.reduce((a, g) => a + (g.fx?.block || 0), 0)), mblock: shields.reduce((a, g) => a + (g.fx?.mblock || 0), 0), barrier: {} };
+      const row = rowOf(this.S, id), home = [slots[i][0] + (row === 'back' ? 1.7 : 0), slots[i][1]]; // the back row stands further from the foe
+      const pcrit = paragonBonus(this.S, 'crit'), pfx = pcrit ? { ...fx, crit: (fx.crit || 0) + pcrit } : fx;
+      const u = { side: 'party', id, name: HEROES[id].name, hero: id, lv: h.lv, st, hp: Math.max(0, Math.min(h.hp, st.hp)), mp: Math.min(h.mp, st.mp), wpn: hs[0].type, hands: hs, fx: pfx, on: h.on || [], echo: h.echo, limit: h.limit || 0, buffs: {}, status: {}, spr, home, row, survived: false, color: HEROES[id].color, immuneSet: new Set(fx.immune || []), block: Math.min(0.6, shields.reduce((a, g) => a + (g.fx?.block || 0), 0)), mblock: shields.reduce((a, g) => a + (g.fx?.mblock || 0), 0), barrier: {} };
       u.key = h.echo ? ECHOES[h.echo]?.key : null;
       if (u.key === 'aegisheart' && shields.length) u.block += 0.15;
       u.block += fx.blockUp || 0;
       if (fx.first >= 1 || (fx.first && Math.random() < fx.first)) u.firstStrike = true;
       if (fx.asp_swift) u.status.haste = Math.min(8, fx.asp_swift);
       u.alive = u.hp > 0;
-      this.addSprite(u, slots[i][0], slots[i][1]); spr.popDelay = 0.25 + i * 0.09;
+      this.addSprite(u, home[0], home[1]); spr.popDelay = 0.25 + i * 0.09;
       if (u.on.includes('p_autoprotect')) this.buff(u, { def: 2 }, true);
       for (const a of fx.auto || []) { if (a === 'protect') this.buff(u, { def: 1 }, true); else if (a === 'shell') this.buff(u, { spr: 1 }, true); else if (a === 'regen') u.autoRegen = true; else u.status[a] = 99; }
       for (const k in u.buffs) if (fx.auto?.includes(k === 'def' ? 'protect' : 'shell')) u.buffs[k].t = 99;
@@ -315,7 +319,7 @@ export class Battle {
     this.opts = opts; this.S = this.G.S; this.lastSpoils = null;
     this.buildStage(opts.bg || 'field');
     this.makeUnits(opts.troop, opts);
-    this.round = 0; this.result = null; this.extraUsed = false; this.summonU = null; this.log = []; this.procQ = []; this.procBusy = 0;
+    this.gauge = 0; this.round = 0; this.result = null; this.extraUsed = false; this.summonU = null; this.log = []; this.procQ = []; this.procBusy = 0;
     if (this.party.some(u => u.fx?.partyFirst)) for (const u of this.party) u.firstStrike = true;
     this.convict = this.party.some(u => u.alive && u.fx?.convict);
     this.auto = !!this.S.settings.auto;
@@ -499,6 +503,7 @@ export class Battle {
       const cmd = all.find(s => SKILLS[s].minionAll && can(s)); if (cmd && mine.length >= 2 && foes.length >= 2 && Math.random() < 0.5) return { kind: 'skill', skill: cmd, targets: [u] }; }
     if (low) { const hs = all.filter(s => SKILLS[s].type === 'heal' && SKILLS[s].tgt !== 'dead' && (SKILLS[s].pow > 0 || SKILLS[s].full) && can(s)).sort((a, b) => (SKILLS[b].pow || 9) - (SKILLS[a].pow || 9))[0]; if (hs) return { kind: 'skill', skill: hs, targets: SKILLS[hs].tgt === 'allies' ? this.allies : [low] }; }
     if (u.limit >= 100) return { kind: 'limit' };
+    if (this.gauge >= COMBO_MAX) { const cb = combosFor(u, this.allies).filter(x => x.C.type === 'phys' || x.C.type === 'mag' || (x.C.after?.revive ? dead : x.C.after?.healP ? low : true)); if (cb.length) { const x = cb[Math.random() * cb.length | 0]; return { kind: 'combo', C: x.C, mate: x.mate, targets: [foes[0]] }; } }
     // an immune foe: strip its resistances first, if this hero can
     const immOn = (e, tags, S) => { if (!e.imm?.size || e.broken || e.noResist || this.convict) return false; const el = tags.filter(t => ELEM[t]); return el.length ? el.every(t => e.imm.has(t)) : S.type === 'phys' && e.imm.has('phys') && !e.noArmor; };
     { const ur = all.find(s => SKILLS[s]?.unresist && can(s)), hard = foes.filter(e => e.imm?.size && !e.broken && !e.noResist && !this.convict); if (ur && hard.length && Math.random() < 0.6) return { kind: 'skill', skill: ur, targets: SKILLS[ur].tgt === 'enemies' ? foes : [hard[0]] }; }
@@ -527,6 +532,7 @@ export class Battle {
       this.msg('逃不掉！'); await wait(600); return;
     }
     if (a.kind === 'summon') return this.summon(u, a.sid);
+    if (a.kind === 'combo') return this.comboAttack(u, a.mate, a.C, a.targets);
     if (a.kind === 'item' && a.scroll) return this.useItem(u, a.item, a.targets);
     if (a.kind === 'relay') {
       const t = a.targets[0]; this.msg(`${u.name} 把行動讓給了 ${t.name}！`); this.fx.emit({ x: t.x, y: 1.4, z: t.z, n: 30, color: '#ffe04a', speed: 2, up: 1, life: 0.8, size: 0.25 }); this.G.audio.sfx('buff'); await wait(500);
@@ -627,8 +633,15 @@ export class Battle {
   // ---------------------------------------------------------------- the heart: using a skill
   async useSkill(u, sid, targets, o = {}) {
     if (u.side === 'enemy' && sid.startsWith('x_') && SKILLS[sid]) await this.ui.banner(SKILLS[sid].name, u.name, '#ff6a4a'); // a strong monster's special move
-    const S = SKILLS[sid];
+    let S = SKILLS[sid];
     if (sid === 'attack' && u.side === 'party') return this.weaponAttack(u, targets[0], o);
+    if (o.comboPow) S = { ...S, pow: o.comboPow };
+    // a skill rune reshapes the skill: element, targets, hits, cost...
+    if (u.side === 'party' && u.hero && !o.comboPow) {
+      S = withRune(this.S, u.hero, sid, S);
+      if (S.rune && S.tgt === 'enemies' && SKILLS[sid].tgt === 'enemy') targets = this.foes;
+      if (S.rune && S.tgt === 'enemy' && SKILLS[sid].tgt === 'enemies') targets = [this.foes.filter(f => f.alive).sort((a, b) => a.hp - b.hp)[0]].filter(Boolean);
+    }
     const spellish = !S.art && (S.spell || ['mag', 'heal', 'debuff'].includes(S.type));
     if (u.side === 'party' && !o.scroll) {
       const cost = this.mpCost(u, S);
@@ -764,6 +777,7 @@ export class Battle {
       }
     }
     if (S.type === 'phys' && S.buff) this.buff(u, S.buff);
+    if (S.leech && total > 0 && u.alive) { const h = Math.max(1, Math.round(total * S.leech)); u.hp = Math.min(u.st.hp, u.hp + h); this.number(u, h, '#6aff8a', {}); }
     if (S.recoil && u.alive) { const d = Math.round(u.st.hp * S.recoil); this.damage(u, Math.min(d, u.hp - 1), { color: '#ff8a8a' }); }
     if (u.charged && (S.type === 'phys' || S.type === 'mag') && !S.charge) u.charged = false;
     if (S.art === 'katana' || (S.wpn === 'katana' && S.type === 'phys')) u.drawn = true;
@@ -1037,6 +1051,9 @@ export class Battle {
     if (!phys && !S.art && u.hands?.some(h => h.type === 'rod') && tags.some(x => ELEM[x])) dmg *= 1.2;
     if (u.fx?.lowhp) dmg *= 1 + u.fx.lowhp * (1 - u.hp / u.st.hp);
     if (wt === 'knuckle' && phys && (u.comboT === t || u.key === 'flurry')) dmg *= 1 + 0.2 * Math.min(u.on?.includes('p_combo') ? 8 : 5, (u.combo || 0) + 1);
+    // rows: the front row hits harder with weapons, the back row is safer but weak with short blades
+    if (u.side === 'party' && phys && !S.proc) { if (u.row === 'front') dmg *= 1.1; else if (u.row === 'back' && !S.ranged && !REACH.has(wt) && (W?.melee ?? true)) dmg *= 0.7; }
+    if (t.side === 'party' && t.row === 'back' && phys && u.side === 'enemy') dmg *= 0.75;
     const helplessC = t.broken || t.status.sleep || t.status.stun || t.status.stop || t.status.frozen;
     let critC = phys && wt !== 'gun' ? (u.on?.includes('p_crit') ? 0.15 : 0.05) + (u.fx?.crit || 0) + (S.critUp || 0) + (u.key === 'fortune' ? 0.15 : 0) + (u.on?.includes('p_marksman') && wt === 'bow' ? 0.15 : 0) : 0;
     if (phys && u.side === 'party' && ((u.key === 'opportunist' && helplessC) || (u.key === 'firstcut' && !u.firstCutUsed) || (this.pairs?.has('iaido') && wt === 'katana' && t.broken))) critC = 1;
@@ -1089,6 +1106,7 @@ export class Battle {
     t.shield = Math.max(0, t.shield - n);
     this.ui.refresh();
     if (t.shield === 0) {
+      if (!this.inCombo) this.addGauge(GAUGE.brk);
       if (this.curActor?.key === 'fortune') this.curActor.limit = Math.min(100, (this.curActor.limit || 0) + 25);
       t.broken = true; t.brokenUntil = this.round + 1; if (t.charging) { t.charging = false; this.pop(t, '蓄力被打斷！', '#8ae0ff'); }
       this.G.audio.sfx('break');
@@ -1103,7 +1121,10 @@ export class Battle {
     }
   }
   damage(t, d, o = {}) {
+    const wasAlive = t.hp > 0;
     t.hp = Math.max(0, t.hp - d);
+    // the combo gauge: the party's hits fill it, a weakness or a kill more; taking hits fills it a little
+    if (!this.inCombo && d > 0) { if (t.side === 'enemy' && this.curActor && this.curActor.side !== 'enemy') this.addGauge((o.weak ? GAUGE.weak : GAUGE.hit) + (wasAlive && t.hp <= 0 ? GAUGE.kill : 0)); else if (t.side === 'party') this.addGauge(GAUGE.hurt); }
     if (t.status.sleep && Math.random() < 0.5) delete t.status.sleep;
     if (t.status.confuse && Math.random() < 0.3) delete t.status.confuse;
     if (t.side === 'enemy' && t.boss && !t.halfSaid && t.hp > 0 && t.hp <= t.st.hp * 0.5 && BOSS_HALF[t.id]) { t.halfSaid = true; this.msg(`${t.E.name}：「${BOSS_HALF[t.id]}」`); }
@@ -1204,13 +1225,45 @@ export class Battle {
     if (!pool.length) return;
     const prey = this.foes.find(f => f.traits?.has('hunter') && f.prey?.alive && !f.prey.jumping)?.prey;
     if (S.tgt === 'enemy' && prey && !pool.some(a => a.taunt)) targets = [prey];
-    else if (S.tgt === 'enemy') { const taunt = pool.filter(a => a.taunt); targets = [taunt.length && (taunt[0].key === 'aegisheart' || Math.random() < 0.8) ? taunt[0] : pool[Math.random() * pool.length | 0]]; }
+    else if (S.tgt === 'enemy') { const taunt = pool.filter(a => a.taunt); targets = [taunt.length && (taunt[0].key === 'aegisheart' || Math.random() < 0.8) ? taunt[0] : this.pickByRow(pool)]; }
     else if (S.tgt === 'enemies' || S.tgt === 'random') targets = pool;
     else if (S.tgt === 'allyE') { const low = this.foes.sort((a, b) => a.hp / a.st.hp - b.hp / b.st.hp)[0]; targets = [low]; S = { ...S, tgt: 'ally' }; }
     else targets = [u];
     await this.useSkill(u, pick, targets, { second });
   }
 
+  // a single-target enemy attack: the front row draws it, the back row hides while anyone stands in front
+  pickByRow(pool) {
+    const front = pool.some(a => a.side === 'party' && a.row !== 'back' && a.alive);
+    const w = pool.map(a => threatWeight(a, front)), tot = w.reduce((x, y) => x + y, 0);
+    let r = Math.random() * tot; for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; }
+    return pool[pool.length - 1];
+  }
+  // ---------------------------------------------------------------- combo skills
+  addGauge(n) { if (!n || this.result) return; const was = this.gauge >= COMBO_MAX; this.gauge = Math.min(COMBO_MAX, (this.gauge || 0) + n); if (!was && this.gauge >= COMBO_MAX && combosForParty(this).length) this.msg('連攜值全滿！可以使用連攜技'); this.ui?.gaugeBar?.(); }
+  async comboAttack(u, mate, C, targets) {
+    this.gauge = 0; this.ui.gaugeBar?.(); this.inCombo = true;
+    try { await this.comboRun(u, mate, C, targets); } finally { this.inCombo = false; }
+  }
+  async comboRun(u, mate, C, targets) {
+    await this.ui.banner(C.name, `連攜技・${u.name} ＆ ${mate.name}`, '#ffd23a');
+    mate.spr.setFrame(BPOSE.strike); this.pop(mate, '連攜！', '#ffd23a', true);
+    const lv = Math.round((u.lv + mate.lv) / 2), A = C.after || {};
+    if (C.type === 'phys' || C.type === 'mag') {
+      if (C.tgt === 'enemies') targets = this.foes; else if (!targets?.[0]?.alive) targets = [this.foes[0]];
+      // the stronger of the two drives the blow
+      const by = (C.type === 'phys' ? mate.st.atk > u.st.atk : mate.st.mag > u.st.mag) ? mate : u;
+      await this.useSkill(by, C.id, targets, { comboPow: comboPow(C, lv), quiet: true });
+    } else { for (const a of this.allies) this.effect(C.anim || 'heal', a, 'light', u); this.G.audio.sfx('buff'); await wait(500); }
+    if (A.revive) for (const p of this.party) if (!p.alive) { p.alive = true; p.hp = Math.max(1, Math.round(p.st.hp * A.revive)); p.status = {}; p.spr.setFrame(BPOSE.idle); this.pop(p, '復活！', '#ffe04a', true); }
+    if (A.healP) for (const a of this.allies) if (a.alive) { const h = Math.round(a.st.hp * A.healP); a.hp = Math.min(a.st.hp, a.hp + h); this.number(a, h, '#6aff8a', {}); }
+    if (A.cure) for (const a of this.allies) for (const k of Object.keys(a.status)) if (!['regen', 'haste', 'reflect', 'reraise'].includes(k)) delete a.status[k];
+    if (A.partyBuff) for (const a of this.allies) if (a.alive) this.buff(a, A.partyBuff, true);
+    if (A.haste) for (const a of this.allies) if (a.alive) a.status.haste = A.haste;
+    if (A.smiteUndead) for (const f of this.foes) if (['undead', 'demon'].includes(f.fam)) { const d = Math.round(Math.max(u.st.mag, mate.st.mag) * A.smiteUndead * (1 + lv * 0.03)); this.effect('holy', f, 'light', u); this.damage(f, d, {}); }
+    this.ui.refresh(); await wait(300);
+    if (mate.alive) mate.spr.setFrame(BPOSE.idle);
+  }
   // ---------------------------------------------------------------- summons
   async summon(u, sid) {
     const D = SUMMONS[sid];
@@ -1441,7 +1494,8 @@ export class Battle {
     // farming: a battle won in the first round or two pays better, and so does a long streak of wins (it cools when you run, and ends when you fall or set out again)
     const fast = this.round <= 1 ? 2 : this.round <= 2 ? 1 : 0, H = this.S.heat = Math.min(20, (this.S.heat || 0) + 1);
     exp = Math.round(exp * (1 + H * 0.02 + [0, 0.1, 0.2][fast]));
-    const mf = Math.max(0, ...this.party.map(u => u.fx?.mf || 0)) + this.party.reduce((s, u) => s + (u.fx?.mf || 0), 0) * 0.25 + H * 4 + [0, 25, 60][fast] + RW.mf;
+    const mf = Math.max(0, ...this.party.map(u => u.fx?.mf || 0)) + this.party.reduce((s, u) => s + (u.fx?.mf || 0), 0) * 0.25 + H * 4 + [0, 25, 60][fast] + RW.mf + paragonBonus(this.S, 'mf') * 100;
+    gil = Math.round(gil * (1 + paragonBonus(this.S, 'gold')));
     const rf = (1 + Math.max(0, ...this.party.map(u => u.fx?.runeF || 0)) + H * 0.04) * rich, FQ = [1, 1.1, 1.25][fast];
     const loot = [], runes = [];
     for (const u of killed) {
@@ -1450,6 +1504,7 @@ export class Battle {
       const n = boss ? 3 + Math.floor(Math.random() * 3) : u.rank === 2 ? 2 + (Math.random() < 0.5 ? 1 : 0) : u.rank === 1 ? (Math.random() < 0.7 ? 1 : 0) + (Math.random() < 0.25 ? 1 : 0) : Math.random() < 0.16 * dropMul ? 1 : 0;
       for (let i = 0; i < n; i++) loot.push(rollItem(this.S, il + (boss ? 3 : u.rank || 0), { mf, quality: (boss ? 2.5 : u.rank === 2 ? 2 : u.rank === 1 ? 1.5 : 1) * LQ * FQ, minRarity: boss || u.rank === 2 || LQ > 1 && Math.random() < 0.5 ? 1 : 0, aspCh: this.opts.rift ? 0.04 + this.opts.rift.t * 0.004 : 0 }));
       for (let k = (boss ? 1.3 : u.rank === 2 ? 0.5 : u.rank === 1 ? 0.15 : 0.035) * rf; k > 0; k--) if (Math.random() < Math.min(1, k)) { const rn = rollRune(il, (boss ? 3 : u.rank || 0) + (LQ - 1) * 1.5); addItem(this.S, rn, 1); runes.push(rn); }
+      { const sr = rollSkillRune(boss ? 3 : u.rank || 0); if (sr) { addItem(this.S, sr, 1); drops.push(sr); } } // skill runes
       if (Math.random() < 0.18) { const pot = il < 15 ? 'potion' : il < 35 ? 'hipotion' : 'i_hp3'; addItem(this.S, pot, 1); drops.push(pot); }
       if (Math.random() < 0.08) { addItem(this.S, il < 25 ? 'ether' : 'hiether', 1); drops.push(il < 25 ? 'ether' : 'hiether'); }
       if (Math.random() < 0.05) { addItem(this.S, 'i_tp', 1); drops.push('i_tp'); }
@@ -1495,7 +1550,8 @@ class BattleUI {
       <div class="b-float" id="bfl"></div>
       <div class="b-banner" id="bbn"></div>
       <div class="b-cutin" id="bcut"></div>
-      <div class="b-tools"><button id="bauto">自動 OFF</button><button id="bspd">速度 ×1</button></div>`;
+      <div class="b-tools"><button id="bauto">自動 OFF</button><button id="bspd">速度 ×1</button></div>
+      <div class="b-gauge" id="bgauge" title="連攜值：攻擊、打中弱點、破防、擊倒都會累積。滿了以後，兩個搭檔職業可以一起放連攜技"><span>連攜</span><div><i></i></div><em></em></div>`;
     this.root.classList.add('on');
     this.tl = this.root.querySelector('#btl'); this.msgEl = this.root.querySelector('#bmsg'); this.en = this.root.querySelector('#ben');
     this.pt = this.root.querySelector('#bpt'); this.cmd = this.root.querySelector('#bcmd'); this.fl = this.root.querySelector('#bfl');
@@ -1506,7 +1562,13 @@ class BattleUI {
     // enemy info panels
     this.en.innerHTML = '';
     for (const u of b.units.filter(u => u.side === 'enemy')) this.addEnemy(u);
-    this.refresh(); this.timeline();
+    this.refresh(); this.timeline(); this.gaugeBar();
+  }
+  gaugeBar() {
+    const el = this.root.querySelector('#bgauge'); if (!el) return;
+    const g = this.b.gauge || 0, any = combosForParty(this.b).length;
+    el.style.display = any ? '' : 'none';
+    el.querySelector('i').style.width = g / COMBO_MAX * 100 + '%'; el.classList.toggle('full', g >= COMBO_MAX); el.querySelector('em').textContent = g >= COMBO_MAX ? 'MAX' : Math.floor(g) + '%';
   }
   addEnemy(u) {
     const d = document.createElement('div'); d.className = 'b-einfo' + (u.boss ? ' boss' : '');
@@ -1533,13 +1595,13 @@ class BattleUI {
   refresh() {
     const b = this.b; if (!this.pt) return;
     // the minions: a small strip under the auto/speed buttons
-    { let mn = this.root.querySelector('#bmn'); const ms = b.units.filter(u => u.minion); if (!mn) { mn = document.createElement('div'); mn.id = 'bmn'; mn.style.cssText = 'position:absolute;top:96px;right:12px;display:flex;flex-direction:column;gap:3px;font-size:12px;z-index:3;pointer-events:none'; this.root.appendChild(mn); }
+    { let mn = this.root.querySelector('#bmn'); const ms = b.units.filter(u => u.minion); if (!mn) { mn = document.createElement('div'); mn.id = 'bmn'; mn.style.cssText = 'position:absolute;top:122px;right:12px;display:flex;flex-direction:column;gap:3px;font-size:12px;z-index:3;pointer-events:none'; this.root.appendChild(mn); }
       mn.innerHTML = ms.map(m => `<div style="background:rgba(10,20,30,.72);border:1px solid #6a9a5a;border-radius:6px;padding:2px 8px;min-width:130px;opacity:${m.alive ? 1 : 0.4}"><span style="color:#b8e8a0">${m.name}</span> <span style="float:right">${Math.max(0, m.hp)}/${m.st.hp}</span><div style="height:3px;background:#333;margin-top:2px"><i style="display:block;height:3px;width:${Math.max(0, m.hp) / m.st.hp * 100}%;background:#7ae86a"></i></div></div>`).join(''); }
     this.pt.innerHTML = b.party.map(u => {
       const st = Object.keys(u.barrier || {}).map(e => ICON[e]).join('') + (u.stance ? '構' : '') + (u.enchant ? ICON[u.enchant.el] : '');
       const bf = stTags(u);
       return `<div class="b-pc ${u.alive ? '' : 'ko'} ${b.current === u ? 'cur' : ''}" data-id="${u.id}">
-        <div class="b-pn"><b style="color:${u.color}">${u.name}</b><span class="b-st">${st}${bf}${u.taunt ? '<i class="up">挑</i>' : ''}${u.jumping ? '<i class="up">跳</i>' : ''}</span></div>
+        <div class="b-pn"><b style="color:${u.color}">${u.name}</b><small class="b-row ${u.row}">${ROW_N[u.row] || ''}</small><span class="b-st">${st}${bf}${u.taunt ? '<i class="up">挑</i>' : ''}${u.jumping ? '<i class="up">跳</i>' : ''}</span></div>
         <div class="b-bars"><div class="b-hp"><div class="bar"><i style="width:${u.hp / u.st.hp * 100}%"></i></div><em>${u.hp}</em></div>
         <div class="b-mp"><div class="bar mp"><i style="width:${u.mp / u.st.mp * 100}%"></i></div><em>${u.mp}</em></div>
         <div class="b-lim ${u.limit >= 100 ? 'full' : ''}"><i style="width:${u.limit}%"></i></div></div></div>`;
@@ -1624,9 +1686,11 @@ class BattleUI {
       { k: 'defend', label: '防禦' },
     ];
     if (u.limit >= 100) opts.splice(1, 0, { k: 'limit', label: '★ 極限技', cls: 'lim' });
+    const combos = b.gauge >= COMBO_MAX ? combosFor(u, b.allies) : [];
+    if (combos.length) opts.splice(1, 0, { k: 'combo', label: '✦ 連攜技', cls: 'lim', sub: combos.length + '' });
     if (S.summons.length && !b.summonU && !extra) opts.push({ k: 'summon', label: '召喚' });
     if (!extra) opts.push({ k: 'flee', label: '逃跑', disabled: b.units.some(x => x.boss) || b.opts.noFlee });
-    const row = (s) => { const D = SKILLS[s]; const tags = b.tagsOf(u, D); const cost = b.mpCost(u, D); return { label: D.name, sub: tags.map(t => ICON[t] || '').join('') + (cost ? ` <em>${cost}</em>` : ''), disabled: cost > u.mp || (u.status.silence && !D.art && (D.spell || ['mag', 'heal', 'debuff'].includes(D.type))), desc: D.desc + (D.art ? `　（${WPN[D.art]}戰技）` : '') }; };
+    const row = (s) => { const D = withRune(S, u.hero, s, SKILLS[s]); const tags = b.tagsOf(u, D); const cost = b.mpCost(u, D); return { label: D.name, sub: tags.map(t => ICON[t] || '').join('') + (cost ? ` <em>${cost}</em>` : ''), disabled: cost > u.mp || (u.status.silence && !D.art && (D.spell || ['mag', 'heal', 'debuff'].includes(D.type))), desc: D.desc + (D.art ? `　（${WPN[D.art]}戰技）` : '') }; };
     const pickSkill = async (list, title) => {
       for (;;) {
         const j = await this.list(list.map(row), { title, cancel: true });
@@ -1656,6 +1720,13 @@ class BattleUI {
         continue;
       }
       if (o.k === 'limit') return { kind: 'limit' };
+      if (o.k === 'combo') {
+        const j = await this.list(combos.map(({ C, mate }) => ({ label: C.name, sub: '與 ' + mate.name, desc: C.desc })), { title: '連攜技', cancel: true });
+        if (j < 0) continue;
+        const { C, mate } = combos[j];
+        if (C.tgt === 'enemy') { const t = await this.pickTarget(u, { tgt: 'enemy' }); if (!t) continue; return { kind: 'combo', C, mate, targets: t }; }
+        return { kind: 'combo', C, mate, targets: [] };
+      }
       if (o.k === 'item') {
         const cats = Object.keys(ITEM_CATS).filter(c => items.some(i => ITEMS[i].cat === c));
         let got = null;
@@ -1752,7 +1823,7 @@ class BattleUI {
       if (r.runes?.length) lines.push(`<div class="r-loot">${r.runes.map(id => `<span style="color:${runeColor(ITEMS[id].rune)}">◈ ${ITEMS[id].name}</span>`).join('　')}</div>`);
       for (const uid of r.loot || []) { const g = GEAR[uid]; if (g) lines.push(`<div class="r-loot" style="color:${g.rarColor}">◆ ${g.name}${g.rarity >= 2 ? `<small>　${g.baseName}</small>` : ''}</div>`); }
       for (const [id, sp] of r.learned || []) lines.push(`<div class="r-bond">${HEROES[id].name} 學會了「${SKILLS[sp].name}」！</div>`);
-      for (const [id, lv, sk] of r.ups) lines.push(`<div class="r-up">${HEROES[id].name} 升到了 Lv ${lv}！${sk.length ? '　' + sk.join('、') : ''}</div>`);
+      for (const [id, lv, sk] of r.ups) lines.push(sk[0]?.startsWith('巔峰') ? `<div class="r-up" style="color:#ffd23a">${sk[0]}</div>` : `<div class="r-up">${HEROES[id].name} 升到了 Lv ${lv}！${sk.length ? '　' + sk.join('、') : ''}</div>`);
       for (const eid of r.woke || []) lines.push(`<div class="r-bond" style="color:#ffe04a">✦ 新的迴響水晶甦醒了：${ECHOES[eid].name}</div>`);
       for (const [e, lv, got] of r.bond) lines.push(`<div class="r-bond">迴響「${ECHOES[e].short}」羈絆提升到 ${lv}！${got.length ? '　習得：' + got.join('、') : ''}</div>`);
       this.cmd.classList.remove('on');

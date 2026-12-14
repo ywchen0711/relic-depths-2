@@ -504,3 +504,25 @@ export function shopStock(S, ilvl, n = 14) {
   return out;
 }
 export function sellPrice(g) { return Math.max(1, Math.round((g.price || 10) * 0.25)); }
+
+// ---------------------------------------------------------------- Relic Depths II: enchanting at the smith
+// pick one affix of a magic or rare piece and reroll it: two new rolls of the same kind (prefix or suffix) to choose from,
+// or keep the old one. Once a piece has been enchanted, only that same affix can be enchanted again.
+export const affixName = (aff) => { const id = aff?.[0]; if (id === 'tree') return TREES_N(aff[2]) + '的'; if (String(id).startsWith('proc')) return '・' + (SKILLS[aff[2]?.fx?.proc?.[0]?.[1]]?.name || '觸發'); return AFFIX_BY[id]?.tiers[aff[1]]?.[1] || id || ''; };
+export const canEnchant = (S, uid) => { const sp = S.loot?.[uid]; return !!sp && (sp.r === 1 || sp.r === 2) && !sp.rw && (sp.a || []).length > 0; };
+export const enchantCost = (S, uid) => { const sp = S.loot[uid]; return Math.round((1000 + sp.il * sp.il * 3) * Math.pow(1.5, Math.min(8, sp.en || 0))); };
+export function enchantRolls(S, uid, idx) {
+  const sp = S.loot[uid], old = sp.a[idx], A0 = AFFIX_BY[old[0]]; if (!A0) return [];
+  const others = new Set(sp.a.filter((_, i) => i !== idx).map(x => x[0])); others.add(old[0]);
+  const out = [];
+  for (let k = 0; k < 6 && out.length < 2; k++) { const x = rollAffix(catOf(GEAR[sp.b]), sp.il, A0.pre, new Set(others), Math.random, sp.r, false, sp.b); if (x && !out.some(o => o[0] === x[0])) out.push(x); }
+  return out;
+}
+export function enchantPreview(S, uid, idx, aff, k) {
+  const sp = S.loot[uid], key = `_ench_${k}`;
+  GEAR[key] = build({ ...sp, uid: key, a: sp.a.map((x, i) => i === idx ? aff : x) }); forgetGear(key); return key;
+}
+export function applyEnchant(S, uid, idx, aff) {
+  const sp = S.loot[uid]; sp.a = sp.a.map((x, i) => i === idx ? aff : x); sp.ench = idx; sp.en = (sp.en || 0) + 1;
+  GEAR[uid] = build(sp); forgetGear(uid);
+}

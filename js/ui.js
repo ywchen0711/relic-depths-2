@@ -16,6 +16,7 @@ import { lookOf } from './field.js?v=1';
 import { renderWeaponIcon, setDepth } from './voxel.js?v=1';
 import { renderPortrait } from './paperdoll.js?v=1';
 import { jewelIcon, bagIcon, runeIcon, signatureColors } from './art2.js?v=1';
+import { rowOf, setRow, ROW_N } from './tactics.js?v=1';
 import { SET_ITEMS } from './loot.js?v=1';
 import { ASPECTS, aspectText, aspectName, aspectFits } from './aspects.js?v=1';
 const GEAR_SET_NAME = (p) => SET_ITEMS[p]?.name || p;
@@ -139,7 +140,7 @@ export class UI {
     for (;;) {
       this.hud();
       const save = async () => { if (G.canSave()) { G.save(); this.toast('已存檔'); G.audio.sfx('save'); } else this.toast('這裡無法存檔（請到存檔水晶旁）'); };
-      const opts = [['狀態', () => this.statusHub()], ['技能樹', () => this.skillTreeMenu()], ['屬性點', () => this.statsMenu()], ['裝備', () => this.equipMenu()], ['背包', () => this.bagMenu()], ['道具', () => this.itemMenu()], ['地圖', 'map'], ['自動練功', 'grind'], ['怪物圖鑑', () => this.bestiaryMenu()], ['寶物圖鑑', () => this.codexMenu()], ['隊伍編成', () => this.formationMenu()], ['戰術手冊', () => this.tacticsMenu()], ['存檔', save], ['設定', () => this.settingsMenu()]];
+      const opts = [['狀態', () => this.statusHub()], ['技能樹', () => this.skillTreeMenu()], ['屬性點', () => this.statsMenu()], ['裝備', () => this.equipMenu()], ['背包', () => this.bagMenu()], ['道具', () => this.itemMenu()], ['地圖', 'map'], ['自動練功', 'grind'], ['怪物圖鑑', () => this.bestiaryMenu()], ['寶物圖鑑', () => this.codexMenu()], ['隊伍編成・陣型', () => this.formationMenu()], ['技能符石', () => this.skillRuneMenu()], ['巔峰等級', () => this.paragonMenu()], ['戰術手冊', () => this.tacticsMenu()], ['存檔', save], ['設定', () => this.settingsMenu()]];
       const i = await this.choose(opts.map(([l]) => ({ label: l })), { title: `${G.mapName()}　<span class="gil">${S.gil} G</span>　<span class="tm">${fmtTime(S.time)}</span>`, info: this.partySummary(), start, cls: 'mainmenu' });
       start = Math.max(0, i);
       if (i < 0 || !opts[i][1]) break;
@@ -210,6 +211,8 @@ export class UI {
         ['⚙ 換上最強裝備', '自動', async () => { this.optimize(id); this.G.audio.sfx('item'); this.toast('已換上最強裝備'); }],
         ['技能樹', `點數 ${h.sp || 0}`, () => this.skillTreeMenu(id)],
         ['屬性點', `點數 ${h.stp || 0}`, () => this.statsMenu(id)],
+        ['陣型', ROW_N[rowOf(S, id)], async () => { setRow(S, id, rowOf(S, id) === 'back' ? 'front' : 'back'); this.G.audio.sfx('item'); this.toast(`${HEROES[id].name} 改到${ROW_N[rowOf(S, id)]}`); }],
+        ['技能符石', `${Object.keys(h.srunes || {}).length} 顆`, () => this.skillRuneMenu(id)],
         ['戰技', shown(arts), () => this.skillToggle(id, 'arts')],
         ['技能（戰鬥選單顯示）', shown([...sk.own, ...sk.echo]), () => this.skillToggle(id, 'skill')],
         ['使用道具', '', () => this.itemMenu()],
@@ -854,11 +857,12 @@ export class UI {
     const owned = () => { const out = []; for (const id of Object.keys(S.items)) if (S.items[id] > 0 && GEAR[id] && GEAR[id].tier != null && GEAR[id].tier <= maxTier) out.push({ id, where: null }); for (const h of Object.keys(S.heroes)) for (const sl of EQUIP_SLOTS) { const g = S.heroes[h].equip[sl]; if (g && GEAR[g] && GEAR[g].tier != null) out.push({ id: g, where: [h, sl] }); } return out; };
     const swap = (o, nid) => { if (o.where) S.heroes[o.where[0]].equip[o.where[1]] = nid; else { addItem(S, o.id, -1); if (S.items[o.id] <= 0) delete S.items[o.id]; addItem(S, nid, 1); } };
     for (;;) {
-      const m = await this.choose([{ label: '強化裝備', sub: '+1～+5' }, { label: '鑲嵌寶石', sub: '屬性' }, { label: '<span style="color:#e0c080">符文</span>', sub: '孔・符文之語' }, { label: '<span style="color:#ffd86a">神裝覺醒</span>', sub: '★' }, { label: '<span style="color:#ff9a3a">傳奇特效</span>', sub: `萃取・鑲入　存著 ${(S.aspects || []).length} 個` }], { title: `鐵匠　<span class="gil">${S.gil} G</span>`, info: '<p><b>強化</b>：用強化石把裝備強化到+5，每一級能力+8%。</p><p><b>鑲嵌</b>：用屬性寶石讓武器帶上屬性（打弱點用），或讓防具抵抗那個屬性。</p><p><b style="color:#e0c080">符文</b>：幫普通裝備打孔、鑲嵌符文，做出符文之語。</p><p><b style="color:#ff9a3a">傳奇特效</b>：把暗金上的傳奇特效萃取出來（那件裝備會消失），再鑲進魔法或稀有裝備。</p><p><b style="color:#ffd86a">神裝覺醒</b>：★ 神裝不會被淘汰。早期撿到的神裝，可以在這裡重新鍛造成你現在等級的水準：底材換成同類最好的、每個詞綴升到最高一階、暗金和套裝的能力跟著變強，所有數值仍然是滿值。等級再升高還可以再覺醒。</p>' });
+      const m = await this.choose([{ label: '強化裝備', sub: '+1～+5' }, { label: '鑲嵌寶石', sub: '屬性' }, { label: '<span style="color:#e0c080">符文</span>', sub: '孔・符文之語' }, { label: '<span style="color:#ffd86a">神裝覺醒</span>', sub: '★' }, { label: '<span style="color:#ff9a3a">傳奇特效</span>', sub: `萃取・鑲入　存著 ${(S.aspects || []).length} 個` }, { label: '<span style="color:#8affd8">附魔</span>', sub: '重骰一條詞綴' }], { title: `鐵匠　<span class="gil">${S.gil} G</span>`, info: '<p><b>強化</b>：用強化石把裝備強化到+5，每一級能力+8%。</p><p><b>鑲嵌</b>：用屬性寶石讓武器帶上屬性（打弱點用），或讓防具抵抗那個屬性。</p><p><b style="color:#e0c080">符文</b>：幫普通裝備打孔、鑲嵌符文，做出符文之語。</p><p><b style="color:#ff9a3a">傳奇特效</b>：把暗金上的傳奇特效萃取出來（那件裝備會消失），再鑲進魔法或稀有裝備。</p><p><b style="color:#ffd86a">神裝覺醒</b>：★ 神裝不會被淘汰。早期撿到的神裝，可以在這裡重新鍛造成你現在等級的水準：底材換成同類最好的、每個詞綴升到最高一階、暗金和套裝的能力跟著變強，所有數值仍然是滿值。等級再升高還可以再覺醒。</p>' });
       if (m < 0) return;
       if (m === 2) { await this.runeMenu(owned, parse); continue; }
       if (m === 3) { await this.awakenMenu(owned, parse); continue; }
       if (m === 4) { await this.aspectMenu(owned, parse); continue; }
+      if (m === 5) { await this.enchantMenu(owned, parse); continue; }
       for (;;) {
         const list = owned().filter(o => m === 0 ? parse(o.id).n < 5 : GEAR[o.id].slot !== 'acc');
         if (!list.length) { this.toast('沒有可以處理的裝備'); break; }

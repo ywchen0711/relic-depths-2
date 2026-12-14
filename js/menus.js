@@ -9,6 +9,7 @@ import { RARITY, rollItem, gambleItem, shopStock, sellPrice, dropLoot } from './
 import { ACTS, DIFFS, WP_LEVELS, mapId } from './dungeon.js?v=1';
 import { MAPS } from './maps.js?v=1';
 import { fxText, WTYPES } from './content.js?v=1';
+import { SRUNES } from './tactics.js?v=1';
 
 const P = UI.prototype;
 const col = (g) => `<span style="color:${g?.rarColor || '#fff'}">${g?.name || '?'}</span>`;
@@ -318,13 +319,14 @@ P.sellMenu = function () {
 // ---------------------------------------------------------------- the gambler
 P.gambleMenu = async function () {
   const S = this.S, lv = Math.max(...Object.values(S.heroes).map(h => h.lv));
-  const cats = [['W', '武器'], ['A', '防具'], ['S', '盾'], ['J', '戒指・項鍊']];
+  const cats = [['W', '武器'], ['A', '防具'], ['S', '盾'], ['J', '戒指・項鍊'], ['R', '技能符石']];
   const price = (c) => Math.round((150 + lv * lv * 6) * (c === 'J' ? 2 : 1));
   for (;;) {
     const i = await this.choose(cats.map(([c, n]) => ({ label: n, sub: `${price(c)} G` })), { title: `賭博　<span class="gil">${S.gil} G</span>`, cls: 'small', info: '<p>付錢買一件看不見內容的裝備。</p><p>大多是魔法裝備，有機會是稀有、套裝，甚至暗金！</p>' });
     if (i < 0) return;
     const [c] = cats[i]; if (S.gil < price(c)) { this.G.audio.sfx('error'); this.toast('金幣不足'); continue; }
     S.gil -= price(c);
+    if (c === 'R') { const ids = Object.keys(SRUNES), r = ids[Math.random() * ids.length | 0]; addItem(S, r, 1); this.G.audio.sfx('chest'); await this.info(`<p><b style="color:${SRUNES[r].col}">${SRUNES[r].name}</b></p><p>${SRUNES[r].desc}</p><p class="dim">在選單的「技能符石」鑲進主動技能。</p>`, '你得到了…'); continue; }
     const g = gambleItem(S, lv + 4 + Math.floor(Math.random() * 6), c); addItem(S, g, 1);
     this.G.audio.sfx(GEAR[g].rarity >= 3 ? 'resonance' : 'chest');
     await this.info(this.gearHTML(g), '你得到了…');

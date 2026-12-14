@@ -9,6 +9,7 @@ import { Audio } from './audio.js?v=1';
 import { Input } from './input.js?v=1';
 import { makeStory, QUESTS } from './town.js?v=1';
 import './menus.js?v=2';
+import './menus2.js?v=1';
 import { autoBuild } from './menus.js?v=2';
 import { restoreLoot, rollItem, dropLoot } from './loot.js?v=1';
 import { genRift, riftId, RIFT_AFX } from './rift.js?v=1';
