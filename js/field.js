@@ -112,6 +112,7 @@ export class Field {
     }
     // open chests already looted
     for (const it of this.built.interact) if (it.kind === 'chest' && this.G.S.chests.includes(it.id)) { it.open = true; if (it.anim) it.anim(1); else it.lidP.rotation.x = -1.9; }
+    this.G.devRestore?.(); // dungeon events already used (events.js)
     // hide things gated by flags
     for (const p of this.built.props) if (p.id === 'airship' && this.def.objs?.some(o => o.k === 'airship' && o.cond && !this.G.cond(o.cond))) p.mesh.visible = false;
     // player

@@ -32,6 +32,11 @@ body.attitle #hud, body.inbattle #hud, body.attitle #touch { display: none; }
 .hp-mini img { width: 26px; height: 23px; image-rendering: pixelated; }
 .hp-mini .bar { width: 44px; }
 #hudgil { font-size: 13px; color: var(--gold); text-shadow: 0 1px 2px #000; padding-bottom: 4px; }
+/* the shrines' blessings: a coloured mark, the shrine's name and how many battles are left */
+#hudshrine { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 3px; max-width: 46vw; }
+#hudshrine span { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #f0ecf8; background: rgba(10, 14, 32, 0.72); border: 1px solid var(--c); border-radius: 4px; padding: 2px 6px 2px 4px; text-shadow: 0 1px 2px #000; }
+#hudshrine i { width: 8px; height: 8px; background: var(--c); transform: rotate(45deg); }
+#hudshrine b { color: var(--c); font-weight: bold; }
 .bar { height: 6px; background: #1a1a2a; border: 1px solid #000; border-radius: 3px; overflow: hidden; margin: 2px 0; }
 .bar i { display: block; height: 100%; background: linear-gradient(180deg, #a8ffb8, var(--hp)); transition: width 0.3s; }
 .bar.mp i { background: linear-gradient(180deg, #b8e0ff, var(--mp)); }

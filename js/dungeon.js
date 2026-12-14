@@ -4,6 +4,8 @@
 import { MAPS, G, THEMES } from './maps.js?v=1';
 import { ENEMIES, SKILLS } from './data.js?v=1';
 import { BESTIARY_NEW } from './content.js?v=1';
+import { genOutdoor, genIndoor } from './bigmap.js?v=1';
+import { SHRINE_KEYS } from './shrines.js?v=1';
 
 export const DIFFS = [{ n: '普通', add: 0, c: '#e8e8e8' }, { n: '噩夢', add: 36, c: '#ff8a4a' }, { n: '地獄', add: 62, c: '#ff3a3a' }];
 export const ACTS = [
@@ -56,7 +58,7 @@ Object.assign(THEMES, {
   wilds: { ...THEMES.forest, tiles: { main: ['grass', '#7a8a48'], second: ['dirt', '#8a7454'], third: ['dirt', '#6a5a44'], grass: ['grass', '#6a7a40'] }, wall: ['stonewall', '#7a7464'], cap: ['grass', '#5a6a38'], sky: ['#6a7a8a', '#d8c8a8'], light: 'dusk', fireflies: false, motes: '#f0e0b0', bgm: 'world', fog: ['#b8a890', 30, 90] },
   crypt: { ...THEMES.mine, light: 'interior', tiles: { main: ['cobble', '#7a7068'], second: ['brick', '#6a5a50'], third: ['cobble', '#5a5250'] }, wall: ['brick', '#5a4a44'], cap: ['cobble', '#3a3430'], motes: '#d8c8a8', fog: ['#140e0c', 16, 52], pillar: ['stonewall', '#7a7068'] },
   crypt2: { ...THEMES.mine, light: 'sanctum', tiles: { main: ['cobble', '#5e5868'], second: ['brick', '#4a3e4a'], third: ['cobble', '#3e3a46'] }, wall: ['brick', '#3e3440'], cap: ['cobble', '#2a2430'], motes: '#b08aff', fog: ['#0e0a14', 14, 46], pillar: ['stonewall', '#5e5868'] },
-  desert: { ...THEMES.mountain, tiles: { main: ['sand', '#e4c488'], second: ['sand', '#d0aa70'], third: ['dirt', '#b08a5a'] }, wall: ['stonewall', '#c8a070'], cap: ['sand', '#d8b478'], sky: ['#e8a860', '#f8e8c0'], motes: '#fff0c0', fog: ['#f0d8a8', 34, 100] },
+  desert: { ...THEMES.mountain, tiles: { main: ['sand', '#e4c488'], second: ['sand', '#d0aa70'], third: ['dirt', '#b08a5a'] }, wall: ['stonewall', '#c8a070'], cap: ['dirt', '#a88458'], sky: ['#e8a860', '#f8e8c0'], motes: '#fff0c0', fog: ['#f0d8a8', 34, 100] },
   badlands: { ...THEMES.mountain, tiles: { main: ['dirt', '#b07a4a'], second: ['dirt', '#9a6440'], third: ['sand', '#c89a68'] }, wall: ['stonewall', '#a06a48'], cap: ['dirt', '#8a5a3a'], sky: ['#d87a4a', '#f4d0a0'], light: 'dusk', fog: ['#e0a070', 30, 90] },
   seacave: { ...THEMES.mine, tiles: { main: ['cave', '#4a6a70'], second: ['sand', '#a8a080'], third: ['cave', '#36505a'] }, wall: ['cave', '#2e4850'], cap: ['cave', '#24383e'], light: 'deep', motes: '#8ae8ff', bgm: 'seaside', fog: ['#081a20', 16, 52], pillar: ['cave', '#3a5a60'] },
   templeYard: { ...THEMES.temple, tiles: { ...THEMES.temple.tiles, second: ['grass', '#3e6a5a'] } },
@@ -106,6 +108,7 @@ const boxObj = (key, extra) => { const B = BOX[key] || BOX.chest; return { k: 'c
 function rng(seed) { let s = (seed * 9301 + 49297) % 233280 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 // X lays out a floor of the Dead King's palace instead (see genPalace): its own name, look, level and ways in and out
 export function genLevel(S, act, lvl, seed = Math.floor(Math.random() * 1e9), X = null) {
+  if (!X) return genBig(S, act, lvl, seed);
   const A = ACTS[act], [name, theme0, hab] = X ? [X.name, X.theme, X.hab] : A.levels[lvl], r = rng(seed), L = X ? X.look : LOOK[`${act}_${lvl}`] || {}, theme = L.theme || theme0;
   const W = 40 + Math.floor(r() * 8), H = 40 + Math.floor(r() * 6), open = '#';
   const g = new G(W, H, open);
@@ -145,7 +148,7 @@ export function genLevel(S, act, lvl, seed = Math.floor(Math.random() * 1e9), X 
   const pick = (a) => a[Math.floor(r() * a.length)];
   chests.forEach(([x, z], i) => objs.push(boxObj(pick(L.box || ['chest']), { x, z, id: `${id}_${seed}_${i}`, loot: lv, item: null, big: true })));
   // a shrine (a buff) on some levels
-  if (r() < 0.5) { const [x, z] = pts[1 + Math.floor(r() * (n - 2))]; objs.push({ k: 'statue', x: x + 2, z, id: `shrine_${seed}`, weapon: 'staff', hair: 'long', shrine: ['exp', 'atk', 'def', 'mf'][Math.floor(r() * 4)] }); }
+  if (r() < 0.5) { const [x, z] = pts[1 + Math.floor(r() * (n - 2))]; objs.push({ k: 'dev', ev: 'shrine', x: x + 2, z, id: `${id}_${seed}_s0`, shrine: SHRINE_KEYS[Math.floor(r() * SHRINE_KEYS.length)] }); }
   // what lies about, and the small things to search: never on top of something else, and never walling off a passage
   // (anything solid goes only where all eight neighbours are open floor, and keeps its distance from other solid things)
   const FLOOR = '.,:', taken = new Set(), solid = [];
@@ -173,6 +176,99 @@ export function genLevel(S, act, lvl, seed = Math.floor(Math.random() * 1e9), X 
   MAPS[id] = {
     name: `${name}　Lv${lv}`, theme, ...m, objs, seed, act, lvl, hab, ...(X ? { floor: X.floor, pw: X.pw, lootQ: X.lootQ } : {}), bg: L.bg, alv: lv, bright: L.bright ?? { mine: 3, temple: 2.0, templeYard: 2.0, templeHall: 2.0, templeDeep: 2.0, skyDark: 1.8 }[theme],
     enc: { troops: [['slime']], lv }, encRate: 22,
+    spawn: [sx, sz, 'up'], exitSpawn: [ex, ez + 1, 'down'],
+  };
+  return MAPS[id];
+}
+
+// ---------------------------------------------------------------- the big levels of the five acts
+// The first two levels of an act are wide open country (bigmap.js genOutdoor), the last two a maze of rooms
+// (genIndoor). The exit lies far from the entrance; the dead ends hold the big treasure; shrines, a cursed chest, a
+// trap room, a monster nest and now and then a trapped merchant are scattered about (events.js runs them).
+function genBig(S, act, lvl, seed) {
+  const A = ACTS[act], [name, theme0, hab] = A.levels[lvl], r = rng(seed), L = LOOK[`${act}_${lvl}`] || {}, theme = L.theme || theme0;
+  const outdoor = lvl < 2, last = lvl === 3, id = mapId(act, lvl), lv = areaLevel(S, act, lvl);
+  const lay = outdoor ? genOutdoor(r, { forest: theme === 'forest' }) : genIndoor(r, { boss: last, cave: ['mine', 'coast'].includes(theme0) && !/crypt/.test(theme) });
+  const { g, W, H } = lay;
+  // the floor's texture
+  g.scatter(1, 1, W - 2, H - 2, ',', 0.16, ['.'], seed % 97 + 1);
+  if (outdoor && theme === 'forest') g.scatter(1, 1, W - 2, H - 2, 'y', 0.012, ['.', ','], seed % 89 + 2);
+  const m = g.done();
+  const [sx, sz] = lay.start, [ex, ez] = lay.exit, objs = [];
+  const floorAt = (x, z) => '.,:'.includes(m.grid[z]?.[x] ?? '#');
+  // the way back and the way on
+  const backN = lvl === 0 ? '▲ 返回營地' : `▲ 上一層：${A.levels[lvl - 1][0]}`, nextN = `▼ 下一層：${A.levels[lvl + 1]?.[0] || ''}`;
+  objs.push({ k: 'warp', x: sx - 1, z: sz + 2, w: 3, d: 1, to: lvl === 0 ? 'town' : mapId(act, lvl - 1), tx: lvl === 0 ? 15 : -2, tz: lvl === 0 ? 22 : -2, dir: lvl === 0 ? 'up' : 'down', label: backN.slice(2) }, { k: 'gate', x: sx - 1, z: sz + 2, w: 3, color: '#6ab8ff', label: backN, back: true });
+  if (!last) objs.push({ k: 'warp', x: ex - 1, z: ez - 2, w: 3, d: 1, to: mapId(act, lvl + 1), tx: -1, tz: -1, dir: 'up', label: nextN.slice(2) }, { k: 'gate', x: ex - 1, z: ez - 2, w: 3, color: '#ffb04a', label: nextN });
+  else { objs.push({ k: 'event', x: ex - 3, z: ez + 1, w: 7, d: 1, id: 'boss', act }); objs.push({ k: 'bigcrystal', x: ex, z: ez - 1, color: '#b06aff' }); }
+  if (WP_LEVELS.includes(lvl)) objs.push({ k: 'crystal', x: sx + 2, z: sz - 1 });
+  // what is placed where: never on another thing, never on the road, solid things only with open ground all round
+  const taken = new Set(), solid = [];
+  const takeRect = (x0, z0, x1, z1) => { for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) taken.add(`${x},${z}`); };
+  const open8 = (x, z) => { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (!floorAt(x + dx, z + dz)) return false; return true; };
+  const near = (x, z, d) => solid.some(([a, b]) => Math.abs(a - x) <= d && Math.abs(b - z) <= d);
+  const free = (x, z, rad = 1) => { for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) if (!floorAt(x + dx, z + dz) || taken.has(`${x + dx},${z + dz}`)) return false; return true; };
+  for (const o of objs) takeRect(o.x - 2, o.z - 2, o.x + (o.w || 1) + 1, o.z + 2);
+  takeRect(sx - 4, sz - 4, sx + 4, sz + 4); takeRect(ex - 4, ez - 4, ex + 4, ez + 4);
+  const onRoad = (x, z) => m.grid[z]?.[x] === ':' && outdoor;
+  // find a spot near (x, z) with rad cells of open ground around it
+  const spotNear = (x0, z0, rad = 1, reach = 4) => {
+    for (let d = 0; d <= reach; d++) for (let dz = -d; dz <= d; dz++) for (let dx = -d; dx <= d; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== d) continue;
+      const x = x0 + dx, z = z0 + dz; if (free(x, z, rad) && !onRoad(x, z)) return [x, z];
+    }
+    return null;
+  };
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // the places: side areas (dead ends) first for treasure, then the others off the main way
+  const spots = lay.spots.filter(s => !s.start && !s.exit && s.d > 0);
+  const leaves = shuffle(spots.filter(s => s.leaf)), side = shuffle(spots.filter(s => !s.leaf && !s.main)), mainS = shuffle(spots.filter(s => s.main && !s.leaf));
+  const usedSpot = new Set(), claim = (list, test = () => true) => { const s = list.find(s => !usedSpot.has(s) && test(s)); if (s) usedSpot.add(s); return s; };
+  const put = (o, rad = 1) => { objs.push(o); takeRect(o.x - rad - 1, o.z - rad - 1, o.x + rad + 1, o.z + rad + 1); solid.push([o.x, o.z]); };
+  let ev = 0; const eid = () => `${id}_${seed}_e${ev++}`;
+  // a monster nest: a whole clearing or room to itself, at a dead end when there is one
+  if (r() < (outdoor ? 0.8 : 0.65)) { const s = claim(leaves, s => s.r >= 3) || claim(side, s => s.r >= 3); const p = s && spotNear(s.x, s.z, 2, 3); if (p) { const nid = eid(); put({ k: 'dev', ev: 'nest', x: p[0], z: p[1], id: nid, loot: lv }, 2); objs.push({ k: 'event', x: p[0] - 2, z: p[1] - 2, w: 5, d: 5, id: 'nest', nest: nid }); } }
+  // the trap room, at a dead end: a chest behind a floor of spikes (the spikes in front, toward the way in)
+  { const s = claim(leaves) || claim(side); const p = s && spotNear(s.x, s.z, 1, 3); if (p) put({ k: 'dev', ev: 'trap', x: p[0], z: p[1], id: eid(), loot: lv }); }
+  // cursed chests
+  for (let i = 0, n = outdoor ? 1 + (r() < 0.5 ? 1 : 0) : 1; i < n; i++) { const s = claim(leaves) || claim(side) || claim(mainS); const p = s && spotNear(s.x, s.z, 1, 3); if (p) put({ k: 'dev', ev: 'curse', x: p[0], z: p[1], id: eid(), loot: lv }); }
+  // the trapped merchant, in his cage
+  if (r() < 0.45) { const s = claim(side) || claim(leaves) || claim(mainS); const p = s && spotNear(s.x, s.z, 1, 3); if (p) { const did = eid(); put({ k: 'npc', x: p[0], z: p[1], id: 'tmerchant', look: 'merchant', dir: 'down', bubble: true, dev: did }); objs.push({ k: 'dev', ev: 'cage', x: p[0], z: p[1], id: did }); } }
+  // shrines: two to four outdoors, one or two inside; never two of the same kind on a level
+  const kinds = shuffle(SHRINE_KEYS.slice());
+  for (let i = 0, n = outdoor ? 2 + Math.floor(r() * 3) : 1 + (r() < 0.6 ? 1 : 0); i < n; i++) { const s = claim(side) || claim(mainS) || claim(leaves); const p = s && spotNear(s.x + Math.round((r() - 0.5) * 3), s.z + Math.round((r() - 0.5) * 3), 1, 4); if (p) put({ k: 'dev', ev: 'shrine', x: p[0], z: p[1], id: eid(), shrine: kinds[i % kinds.length] }); }
+  // the big treasure at the ends of the remaining side areas (and in the dead-end nooks of the indoor mazes)
+  let ci = 0;
+  for (const s of [...leaves, ...side.filter(() => r() < 0.3)]) { if (usedSpot.has(s)) continue; usedSpot.add(s); const p = spotNear(s.x, s.z, 1, 3); if (p) put(boxObj(pick(L.box || ['chest']), { x: p[0], z: p[1], id: `${id}_${seed}_${ci++}`, loot: lv, item: null, big: true })); }
+  for (const nk of lay.nooks || []) if (r() < 0.7) { const p = spotNear(nk.x, nk.z, 0, 1); if (p) put(boxObj(pick(r() < 0.5 ? L.box || ['chest'] : L.minor || ['urn']), { x: p[0], z: p[1], id: `${id}_${seed}_${ci++}`, loot: lv, ...(r() < 0.5 ? { item: null, big: true } : { minor: true }) }), 0); }
+  // dark places: torches along the way and in the rooms
+  if (THEMES[theme]?.night) for (const s of lay.spots) { const p = spotNear(s.x + (r() < 0.5 ? -3 : 3), s.z + (r() < 0.5 ? -2 : 2), 0, 2); if (p && !taken.has(`${p[0]},${p[1]}`)) { objs.push({ k: 'torch', x: p[0], z: p[1] }); taken.add(`${p[0]},${p[1]}`); solid.push(p); } }
+  // pillars standing in the bigger rooms
+  if (!outdoor) for (const s of lay.spots) if (s.room && s.w >= 9 && s.h >= 9 && !s.start && !s.exit && r() < 0.6) for (const [px, pz] of [[s.x0 + 2, s.z0 + 2], [s.x1 - 2, s.z0 + 2], [s.x0 + 2, s.z1 - 2], [s.x1 - 2, s.z1 - 2]]) if (free(px, pz, 1)) { objs.push({ k: 'pillar', x: px, z: pz, h: 3 }); takeRect(px - 1, pz - 1, px + 1, pz + 1); }
+  // the small things to search, about one per two hundred cells of floor
+  let nFloor = 0; for (const row of m.grid) for (const ch of row) if ('.,:'.includes(ch)) nFloor++;
+  const place = (x, z, block) => { if (!floorAt(x, z) || taken.has(`${x},${z}`) || onRoad(x, z)) return false; if (block && (!open8(x, z) || near(x, z, 2))) return false; taken.add(`${x},${z}`); if (block) solid.push([x, z]); return true; };
+  const nMinor = Math.round(nFloor / 200) + Math.floor(r() * 4);
+  for (let i = 0, tries = 0; i < nMinor && tries < nMinor * 60; tries++) {
+    const s = pick(lay.spots), x = Math.round(s.x + (r() - 0.5) * (s.r * 2 + 4)), z = Math.round(s.z + (r() - 0.5) * (s.r * 2 + 4));
+    if (place(x, z, true)) { objs.push(boxObj(pick(L.minor || ['urn']), { x, z, id: `${id}_${seed}_m${i}`, loot: lv, minor: true })); i++; }
+  }
+  // what lies about: as dense as before, per cell of floor (the walls hold nothing)
+  for (const [kind, share, block, colors] of L.deco || []) {
+    const want = Math.round(nFloor * share * 2.2);
+    for (let i = 0, tries = 0; i < want && tries < want * 14; tries++) {
+      const x = 1 + Math.floor(r() * (W - 2)), z = 1 + Math.floor(r() * (H - 2));
+      if (!place(x, z, !!block)) continue; i++;
+      if (kind === 'pillar') objs.push({ k: 'pillar', x, z, broken: r() < 0.6, h: 2.6 + r() });
+      else if (kind === 'brazier') objs.push({ k: 'brazier', x, z });
+      else objs.push({ k: 'deco', x, z, sprite: kind, colors, block: !!block, scale: block ? 1.1 + r() * 0.35 : 0.9 + r() * 0.3 });
+    }
+  }
+  MAPS[id] = {
+    name: `${name}　Lv${lv}`, theme, ...m, objs, seed, act, lvl, hab, bg: L.bg, alv: lv, big: true, outdoor, bright: L.bright ?? { mine: 3, temple: 2.0, templeYard: 2.0, templeHall: 2.0, templeDeep: 2.0, skyDark: 1.8 }[theme],
+    // the levels are several times bigger than they were: fewer fights per step, so a level is about a dozen fights
+    enc: { troops: [['slime']], lv }, encRate: outdoor ? 42 : 34,
     spawn: [sx, sz, 'up'], exitSpawn: [ex, ez + 1, 'down'],
   };
   return MAPS[id];
@@ -240,8 +336,8 @@ Object.assign(SKILLS, {
   x_sleep: { name: '催眠波', type: 'debuff', tgt: 'enemies', status: 'sleep', chance: 0.45, anim: 'song' },
   x_shatter: { name: '碎甲重擊', type: 'phys', tgt: 'enemy', pow: 2.0, debuff: { def: 2 }, anim: 'slash' },
 });
-const UNIQ_A = ['腐骨', '血爪', '碎顱', '影牙', '毒心', '狂怒', '骸王', '冥火', '霜嚎', '雷鳴', '黑翼', '鐵皮', '噬魂', '裂地', '夜行'];
-const UNIQ_B = ['者', '之主', '屠夫', '暴君', '惡徒', '收割者', '吞噬者', '掠奪者'];
+export const UNIQ_A = ['腐骨', '血爪', '碎顱', '影牙', '毒心', '狂怒', '骸王', '冥火', '霜嚎', '雷鳴', '黑翼', '鐵皮', '噬魂', '裂地', '夜行'];
+export const UNIQ_B = ['者', '之主', '屠夫', '暴君', '惡徒', '收割者', '吞噬者', '掠奪者'];
 export function rollTroop(S, def, r = Math.random) {
   const lv = def.alv, pool = poolFor(def.hab, Math.min(lv, 60));
   const ps = S.party.length, n = (ps >= 3 ? 2 : 1) + Math.floor(r() * (ps >= 2 ? 3 : 2)) + (r() < (ps >= 2 ? 0.25 : 0.08) ? 1 : 0); // bigger parties meet bigger packs

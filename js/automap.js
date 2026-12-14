@@ -63,7 +63,7 @@ export class AutoMap {
     const p = this.f?.player; if (!p) return;
     const ci = Math.floor(p.x), cj = Math.floor(p.z), key = ci + ',' + cj;
     if (!force && key === this.lastCell) return; this.lastCell = key;
-    const R = this.f.world ? 7 : 5; let changed = false;
+    const R = this.f.world || this.f.def.big ? 7 : 5; let changed = false; // (the big levels: a wider view as you explore)
     for (let j = cj - R; j <= cj + R; j++) for (let i = ci - R; i <= ci + R; i++) {
       if (i < 0 || j < 0 || i >= this.W || j >= this.H || (i - ci) ** 2 + (j - cj) ** 2 > R * R) continue;
       const k = j * this.W + i; if (!this.bits[k]) { this.bits[k] = 1; changed = true; this.fctx.clearRect(i, j, 1, 1); }
@@ -86,12 +86,14 @@ export class AutoMap {
       if (it.kind === 'save') out.push({ x: it.c.i + 0.5, z: it.c.j + 0.5, k: 'save' });
       if (it.kind === 'board') out.push({ x: it.c.i + 1.5, z: it.c.j + 0.5, k: 'board' });
       if (it.kind === 'door') out.push({ x: it.x, z: it.z - 1, k: 'door' });
+      // shrines and events until they are used (S.chests remembers them)
+      if (it.kind === 'dev' && !it.alias && !this.S.chests.includes(it.id)) out.push({ x: it.c.i + 0.5, z: it.c.j + 0.5, k: it.ev === 'shrine' ? 'shrine' : 'event', col: it.color });
     }
     for (const o of f.def.objs || []) {
       if (o.k === 'warp' && (!o.cond || this.G.cond(o.cond))) out.push({ x: o.x + (o.w || 1) / 2, z: o.z + (o.d || 1) / 2, k: 'exit', name: o.label });
       if (['town', 'dungeon', 'spot'].includes(o.k) && o.name) out.push({ x: o.x + 0.5, z: o.z + 0.5, k: o.k === 'town' ? 'town' : 'dungeon', name: o.name, visited: o.to && this.S.flags['visit_' + o.to[0]], locked: o.cond && !this.G.cond(o.cond), spot: o });
     }
-    for (const n of f.npcs || []) out.push({ x: n.x, z: n.z, k: 'npc' });
+    for (const n of f.npcs || []) out.push({ x: n.x, z: n.z, k: n.def?.id === 'tmerchant' ? 'event' : 'npc', col: n.def?.id === 'tmerchant' ? '#ffd86a' : null });
     return out;
   }
   // ---------------------------------------------------------------- the corner minimap: rotates with the camera, hero in the middle
@@ -99,7 +101,7 @@ export class AutoMap {
     const cv = this.mini, g = this.mctx, f = this.f; if (!cv || !f?.player || cv.offsetParent === null) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1), size = cv.clientWidth || 140;
     if (cv.width !== Math.round(size * dpr)) { cv.width = cv.height = Math.round(size * dpr); }
-    const W = cv.width, R = W / 2, zoom = (f.world ? 4 : 6) * dpr; // screen px per cell
+    const W = cv.width, R = W / 2, zoom = (f.world ? 4 : f.def.big ? 4.6 : 6) * dpr; // screen px per cell (the big levels show a little more)
     const p = f.player;
     g.save(); g.clearRect(0, 0, W, W);
     g.beginPath(); g.arc(R, R, R - 1, 0, 7); g.clip();
@@ -132,7 +134,7 @@ export class AutoMap {
     const travel = this.travelList();
     wrap.innerHTML = `<div class="mv-box"><div class="mv-head"><b>${f.def.name || ''}</b><span>${this.open ? '' : `探索 ${Math.round(this.explored() * 100)}%　`}寶箱 ${totalChests - chests}/${totalChests}${lv ? `　怪物 Lv ${Math.max(1, lv - 2)}~${lv + 3}` : '　安全區域'}</span></div>
       <div class="mv-body"><canvas></canvas></div>
-      <div class="mv-legend"><span><i style="background:#ffe04a"></i>你</span><span><i style="background:#e8b040"></i>寶箱</span><span><i style="background:#6ae0ff"></i>存檔</span><span><i style="background:#8aff8a"></i>出口</span><span><i style="background:#fff"></i>人物</span>${f.world ? '<span><i style="background:#ff8a6a"></i>城鎮</span><span><i style="background:#c8a0ff"></i>迷宮</span>' : ''}</div>
+      <div class="mv-legend"><span><i style="background:#ffe04a"></i>你</span><span><i style="background:#e8b040"></i>寶箱</span><span><i style="background:#6ae0ff"></i>存檔</span><span><i style="background:#8aff8a"></i>出口</span><span><i style="background:#fff"></i>人物</span>${f.def.big ? '<span><i style="background:#c8a0ff"></i>神殿</span><span><i style="background:#ff6a4a"></i>事件</span>' : ''}${f.world ? '<span><i style="background:#ff8a6a"></i>城鎮</span><span><i style="background:#c8a0ff"></i>迷宮</span>' : ''}</div>
       <div class="mv-foot">${travel.length ? '<button class="mv-travel">傳送到其他城鎮</button>' : ''}<button class="mv-close">關閉</button></div></div>`;
     document.getElementById('ui').appendChild(wrap);
     const cv = wrap.querySelector('canvas'), body = wrap.querySelector('.mv-body');
@@ -170,10 +172,12 @@ export class AutoMap {
 function mark(g, m, cell, rot, sc, big) {
   const x = m.x * cell, y = m.z * cell, r = (big ? 4 : 3.2) * cell / 6 / Math.max(0.6, sc) * (big ? 1.4 : 1.6);
   g.save(); g.translate(x, y); g.rotate(-rot);
-  const col = { chest: '#e8b040', save: '#6ae0ff', exit: '#8aff8a', door: '#c8a87a', board: '#ffd08a', npc: '#ffffff', town: '#ff8a6a', dungeon: '#c8a0ff' }[m.k] || '#fff';
+  const col = m.col || { chest: '#e8b040', save: '#6ae0ff', exit: '#8aff8a', door: '#c8a87a', board: '#ffd08a', npc: '#ffffff', town: '#ff8a6a', dungeon: '#c8a0ff', shrine: '#c8a0ff', event: '#ff6a4a' }[m.k] || '#fff';
   g.fillStyle = m.locked ? '#7a7a8a' : col; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = Math.max(0.6, r * 0.25);
   g.beginPath();
-  if (m.k === 'save' || m.k === 'dungeon') { g.moveTo(0, -r * 1.3); g.lineTo(r, 0); g.lineTo(0, r * 1.3); g.lineTo(-r, 0); g.closePath(); }
+  if (m.k === 'shrine') { for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * 0.55 : r * 1.35; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); }
+  else if (m.k === 'event') { g.arc(0, 0, r * 1.05, 0, 7); }
+  else if (m.k === 'save' || m.k === 'dungeon') { g.moveTo(0, -r * 1.3); g.lineTo(r, 0); g.lineTo(0, r * 1.3); g.lineTo(-r, 0); g.closePath(); }
   else if (m.k === 'exit') { g.moveTo(0, -r * 1.2); g.lineTo(r * 1.1, r * 0.8); g.lineTo(-r * 1.1, r * 0.8); g.closePath(); }
   else if (m.k === 'npc') g.arc(0, 0, r * 0.7, 0, 7);
   else if (m.k === 'town') { g.rect(-r, -r * 0.5, r * 2, r * 1.4); g.moveTo(-r * 1.2, -r * 0.5); g.lineTo(0, -r * 1.5); g.lineTo(r * 1.2, -r * 0.5); }
