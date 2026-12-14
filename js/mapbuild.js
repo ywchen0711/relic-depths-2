@@ -3,6 +3,7 @@ import { easeBack } from './voxel.js?v=1';
 import * as THREE from '../lib/three.module.min.js';
 import { tileTex, propPx, propCanvas, texFrom, Px, ramp, shade, rnd, reseed, personFrame } from './pixel.js?v=1';
 import { Sprite, waterMaterial, blobShadow, spriteMaterial, depthMat } from './render.js?v=1';
+import { SHRINES } from './shrines.js?v=1';
 
 const LV = 0.5; // world height of one level
 // ground tile kinds by grid char
@@ -181,19 +182,24 @@ export function buildMap(scene, map, theme) {
   const root = new THREE.Group(); scene.add(root);
   const { W, H } = map;
   const T = theme.tiles; // kind -> [texKind, color]
-  const batches = {}, mats = {};
-  const getB = (key, makeMat) => { if (!batches[key]) { batches[key] = new Batch(); mats[key] = makeMat(); } return batches[key]; };
-  const tileMat = (kind) => {
+  const batches = {}, mats = {}, matOf = {};
+  // big maps are cut into square chunks, one mesh per material per chunk, so what is off screen (and outside the
+  // sun's shadow box) is culled instead of drawn
+  const CH = W * H > 3600 ? 24 : 0, chunkOf = (c) => CH ? `@${Math.floor(c.i / CH)},${Math.floor(c.j / CH)}` : '';
+  let ck = '';
+  const getB = (key, makeMat, chunk = '') => { const k = key + chunk; if (!batches[k]) { batches[k] = new Batch(); if (!mats[key]) mats[key] = makeMat(); matOf[k] = key; } return batches[k]; };
+  const tileMat = (kind, chunk = ck) => {
     const t = T[kind] || T.main;
-    return getB('t_' + kind, () => std(tileTex(t[0], t[1], t[2])));
+    return getB('t_' + kind, () => std(tileTex(t[0], t[1], t[2])), chunk);
   };
-  const wallB = getB('wall', () => std(tileTex(theme.wall[0], theme.wall[1])));
-  const capB = getB('cap', () => std(tileTex(theme.cap ? theme.cap[0] : theme.wall[0], theme.cap ? theme.cap[1] : shade(theme.wall[1], 0.15))));
+  const wallMk = () => std(tileTex(theme.wall[0], theme.wall[1])), capMk = () => std(tileTex(theme.cap ? theme.cap[0] : theme.wall[0], theme.cap ? theme.cap[1] : shade(theme.wall[1], 0.15)));
+  let wallB = getB('wall', wallMk), capB = getB('cap', capMk);
   const lights = [], colliders = [], props = [], anims = [], interact = [];
   const lowerOf = (c) => c.water ? c.h - 0.9 : c.void ? -6 : c.h;
 
   for (const c of map.cells) {
     if (c.void && !theme.voidFloor) continue;
+    if (CH) { ck = chunkOf(c); wallB = getB('wall', wallMk, ck); capB = getB('cap', capMk, ck); }
     const x0 = c.i, x1 = c.i + 1, z0 = c.j, z1 = c.j + 1;
     const ao = 0.92 + rnd() * 0.08, col = [ao, ao, ao];
     if (c.water) {
@@ -239,6 +245,7 @@ export function buildMap(scene, map, theme) {
   }
   // water surfaces
   const overWater = (c) => [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => { const n = map.at(c.i + a, c.j + b); return n && (n.water || (n.bridge && n !== c && false)); });
+  ck = '';
   for (const c of map.cells) if (c.bridge && overWater(c)) { c.overWater = true; const B = tileMat('third'); const y = c.h - 0.9; B.quad([c.i, y, c.j + 1], [c.i + 1, y, c.j + 1], [c.i + 1, y, c.j], [c.i, y, c.j], [0, 1, 0], undefined, [0.5, 0.55, 0.6]); }
   const waterCells = map.cells.filter(c => c.water || c.overWater);
   if (waterCells.length) {
@@ -501,7 +508,8 @@ export function buildMap(scene, map, theme) {
       }
       case 'rock': addSprite(propPx('rock', { color: m.color }), cx, cz, y, m.scale || 1); c.block = !m.walk; break;
       case 'reeds': addSprite(propPx('reeds'), cx, cz, y, 1, { shadow: false }); break;
-      case 'deco': { if (m.sprite) addSprite(propPx(m.sprite, m.colors || {}), cx, cz, y, m.scale || 1); c.block = !!m.block; break; }
+      case 'deco': { if (m.sprite) addInst(m.sprite, m.colors || {}, cx, cz, y, m.scale || 1); c.block = !!m.block; break; } // instanced: big levels carry hundreds
+      case 'dev': buildDev(m, c); break;
       case 'bed': {
         const g = new THREE.Group(); const wood = std(tileTex('wood', '#8a5a30'));
         const fr = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.4, 1.8), wood); fr.position.y = 0.2; fr.castShadow = true; g.add(fr);
@@ -597,6 +605,73 @@ export function buildMap(scene, map, theme) {
     if (m.door !== -1) interact.push({ kind: 'door', c: map.at(x0 + doorX, z0 + d - 1), x: x0 + doorX + 0.5, z: z0 + d + 0.5, m });
   }
 
+  // dungeon events (events.js runs them): each gets an interact entry with setUsed(G, instant) for its spent look
+  function buildDev(m, c) {
+    const cx = c.i + 0.5, cz = c.j + 0.5, y = c.h;
+    const metal = (col) => new THREE.MeshStandardMaterial({ color: col, metalness: 0.7, roughness: 0.4 });
+    const mesh = (geo, mat, x, yy, z, parent = root) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, yy, z); me.castShadow = true; me.receiveShadow = true; parent.add(me); return me; };
+    // a chest built like the plain one, returns its lid's pivot
+    const chest = (wood, trim, scale = 1.2) => {
+      const g = new THREE.Group(); g.position.set(cx, y, cz); g.scale.setScalar(scale); root.add(g);
+      const wm = std(tileTex('wood', wood)), tm = metal(trim);
+      mesh(new THREE.BoxGeometry(0.8, 0.45, 0.55), wm, 0, 0.225, 0, g);
+      const lidP = new THREE.Group(); lidP.position.set(0, 0.45, -0.275); g.add(lidP);
+      const lid = mesh(new THREE.CylinderGeometry(0.275, 0.275, 0.8, 8, 1, false, 0, Math.PI), wm, 0, 0, 0.275, lidP); lid.rotation.z = Math.PI / 2; lid.rotation.y = Math.PI / 2;
+      mesh(new THREE.BoxGeometry(0.1, 0.12, 0.05), tm, 0, 0.42, 0.29, g);
+      for (const sx of [-0.36, 0.36]) mesh(new THREE.BoxGeometry(0.05, 0.46, 0.57), tm, sx, 0.23, 0, g);
+      return { g, lidP };
+    };
+    const openLid = async (lidP, G, instant) => { if (instant || !G) { lidP.rotation.x = -1.9; return; } let t = 0; while (t < 0.3) { t += await G.frame(); lidP.rotation.x = -1.9 * Math.min(1, t / 0.3); } };
+    if (m.ev === 'shrine') {
+      // a carved stone on a round plinth; its rune and a soft light in the shrine's colour
+      const B = SHRINES[m.shrine] || SHRINES.exp;
+      mesh(new THREE.CylinderGeometry(0.72, 0.82, 0.2, 10), std(tileTex('stonewall', '#8a8478')), cx, y + 0.1, cz);
+      const on = addSprite(propPx('shrine', { color: B.c, icon: B.icon }), cx, cz, y + 0.18, 1.1), off = addSprite(propPx('shrine', { used: true, icon: B.icon }), cx, cz, y + 0.18, 1.1);
+      off.mesh.visible = false;
+      const L = { x: cx, y: y + 1.5, z: cz + 0.6, color: B.c, intensity: 5, dist: 5 }; lights.push(L);
+      const sp = { sparkle: [cx, y + 1.3, cz, B.c] }; anims.push(sp);
+      c.block = true;
+      interact.push({ c, kind: 'dev', ev: 'shrine', id: m.id, m, color: B.c, setUsed: () => { on.mesh.visible = false; off.mesh.visible = true; L.intensity = 0; sp.sparkle = null; } });
+    } else if (m.ev === 'curse') {
+      // a black chest bound in chains, a purple glow about it
+      const { g, lidP } = chest('#3a2a3e', '#a8487a', 1.3), iron = metal('#4a4652');
+      const chains = new THREE.Group(); g.add(chains);
+      for (const a of [-0.55, 0.55]) { const ch = mesh(new THREE.BoxGeometry(0.07, 0.07, 1.25), iron, 0, 0.5, 0, chains); ch.rotation.y = a; ch.rotation.x = 0.12; }
+      mesh(new THREE.TorusGeometry(0.09, 0.03, 4, 10), metal('#c8a050'), 0, 0.5, 0.32, chains);
+      const bones = addSprite(propPx('bones'), cx + 0.7, cz + 0.55, y, 0.75); bones.mesh.castShadow = false;
+      const L = { x: cx, y: y + 1.1, z: cz + 0.6, color: '#b04aff', intensity: 4, dist: 4.5 }; lights.push(L);
+      const sp = { sparkle: [cx, y + 0.7, cz, '#c86aff'] }; anims.push(sp);
+      c.block = true;
+      interact.push({ c, kind: 'dev', ev: 'curse', id: m.id, m, color: '#c86aff', setUsed: async (G, instant) => { chains.visible = false; L.intensity = 0; sp.sparkle = null; await openLid(lidP, G, instant); } });
+    } else if (m.ev === 'trap') {
+      // a chest behind an iron grate studded with spikes
+      const { lidP } = chest('#7a4a2a', '#8a8a94', 1.15);
+      const plate = mesh(new THREE.BoxGeometry(2.7, 0.06, 1.3), metal('#6a6468'), cx, y + 0.03, cz + 1.1); plate.castShadow = false;
+      const slot = new THREE.MeshStandardMaterial({ color: '#141012', roughness: 1 });
+      for (let k = 0; k < 4; k++) mesh(new THREE.BoxGeometry(2.4, 0.07, 0.06), slot, cx, y + 0.035, cz + 0.6 + k * 0.33).castShadow = false;
+      const spikes = new THREE.Group(); root.add(spikes); const spm = metal('#a8a0a0');
+      for (let i = 0; i < 7; i++) for (let k = 0; k < 3; k++) { const sk = mesh(new THREE.ConeGeometry(0.05, 0.22, 4), spm, cx - 1.1 + i * 0.37, y + 0.12, cz + 0.65 + k * 0.42, spikes); sk.castShadow = false; }
+      for (const sx of [-1.4, 1.4]) addSprite(propPx('spikes', { color: '#4a3a3a' }), cx + sx, cz + 0.2, y, 0.8);
+      c.block = true;
+      interact.push({ c, kind: 'dev', ev: 'trap', id: m.id, m, color: '#ff9a4a', setUsed: async (G, instant) => { spikes.visible = false; await openLid(lidP, G, instant); } });
+    } else if (m.ev === 'nest') {
+      // a mound of earth and bone with a dark mouth; red eyes in it until it is cleared
+      const on = addSprite(propPx('nest', {}), cx, cz, y, 1.45), off = addSprite(propPx('nest', { used: true }), cx, cz, y, 1.45); off.mesh.visible = false;
+      const L = { x: cx, y: y + 0.8, z: cz + 1, color: '#ff4a2a', intensity: 3, dist: 4 }; lights.push(L);
+      for (const dx of [-1, 0, 1]) { const cc = map.at(c.i + dx, c.j); if (cc) cc.block = true; }
+      const it = { kind: 'dev', ev: 'nest', id: m.id, m, color: '#ff6a4a', setUsed: () => { on.mesh.visible = false; off.mesh.visible = true; L.intensity = 0; } };
+      for (const dx of [-1, 0, 1]) interact.push({ ...it, c: map.at(c.i + dx, c.j), setUsed: it.setUsed, alias: dx !== 0 });
+    } else if (m.ev === 'cage') {
+      // an iron cage around the trapped merchant (an NPC standing in it); events.js hides it once he is free
+      const g = new THREE.Group(); g.position.set(cx, y, cz); root.add(g); const iron = metal('#3e3c46');
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.1, 5), iron, Math.cos(a) * 0.62, 1.05, Math.sin(a) * 0.62, g); }
+      for (const yy of [0.08, 2.1]) { const ring = mesh(new THREE.TorusGeometry(0.62, 0.05, 5, 16), iron, 0, yy, 0, g); ring.rotation.x = Math.PI / 2; }
+      for (const a of [0, Math.PI / 3, Math.PI * 2 / 3]) { const bar = mesh(new THREE.BoxGeometry(1.26, 0.05, 0.05), iron, 0, 2.1, 0, g); bar.rotation.y = a; }
+      props.push({ id: m.id + ':cage', mesh: g });
+      c.block = true;
+    }
+  }
+
   function buildIcon(m, c) {
     // tiny buildings on the world map
     const g = new THREE.Group(); const cx = c.i + 0.5, cz = c.j + 0.5;
@@ -651,7 +726,7 @@ export function buildMap(scene, map, theme) {
     return busy;
   };
   // build batched meshes
-  for (const k in batches) { const mesh = batches[k].mesh(mats[k]); if (mesh) root.add(mesh); }
+  for (const k in batches) { const mesh = batches[k].mesh(mats[matOf[k]]); if (mesh) root.add(mesh); }
   // invisible floor far below for the void
   return { root, lights, interact, props, anims, sprites, windows, winMat, faceYaw, popUp };
 }

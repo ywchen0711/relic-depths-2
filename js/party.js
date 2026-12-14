@@ -139,6 +139,7 @@ export function gearFx(S, id, statsOnly) {
   const bonus = (fx.skillAll || 0) + (fx.skillCls?.[clsOf(id)] || 0);
   for (const [sid, n] of Object.entries(h.pts || {})) { const I = SKILL_INFO[sid]; if (I?.passive && n > 0) fx = mergeFx(fx, I.fxAt(Math.min(SKILL_MAX + 10, n + bonus + (fx.skillTree?.[`${clsOf(id)}_${I.tree}`] || 0)))); }
   if (!statsOnly && S.meal?.n > 0) fx = mergeFx(fx, Object.fromEntries(Object.entries(S.meal.fx).filter(([k]) => !['start', 'limit'].includes(k))));
+  for (const b of S.shrine || []) if (b.n > 0 && b.fx) fx = mergeFx(fx, b.fx); // a shrine's blessing (shrines.js; also into heroStats, for atkP/defP)
   // resistances: percent points add up (capped at 75%), less the penalty of the harder difficulties
   const pen = [0, 30, 60][S.diff || 0] + (S.riftRes || 0), res = fx.res || {}; // a rift of the elemental curse takes 20 more
   fx.resist = { ...(fx.resist || {}) };

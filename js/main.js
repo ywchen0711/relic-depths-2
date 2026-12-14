@@ -23,6 +23,7 @@ import { HEROES, ITEMS, ENEMIES, GEAR, EXP_NEXT } from './data.js?v=1';
 import { BESTIARY_NEW } from './content.js?v=1';
 import { newState, addHero, addItem, itemName, healAll, heroStats, migrate, gearFx, paperLook } from './party.js?v=1';
 import './beasts.js?v=1';
+import { interactDev, restoreDevs, setupEvents, afterBattle } from './events.js?v=1';
 
 const SAVE_KEY = 'relic-depths-2-save-v1'; // its own save: game 1 lives on the same site
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -39,6 +40,7 @@ class Game {
     this.battle = new Battle(this);
     this.post = createPost(this.renderer, this.field.scene, this.field.camera);
     this.story = makeStory(this);
+    setupEvents(this); // shrines, cursed chests, the trapped merchant, nests and trap rooms
     this.mode = 'title';
     this.frameWaiters = [];
     this.encMul = 1;
@@ -224,7 +226,8 @@ class Game {
           if (item) { addItem(this.S, item, 1); await this.ui.say('', `找到了 ${itemName(item)}！`, null); }
           if (item === 'k_necklace' && this.S.quests.q_necklace === 'taken') this.ui.toast('找到了莉莉的項鍊！回港口交給她吧');
         }
-      } else if (it.kind === 'board') await this.story.board(it.id);
+      } else if (it.kind === 'dev') await interactDev(this, it);
+      else if (it.kind === 'board') await this.story.board(it.id);
       else if (it.kind === 'sign') { if (it.id && this.story.SIGNS?.[it.id]) await this.story.SIGNS[it.id](); else await this.ui.say('', it.text || '……', null); }
       else if (it.kind === 'save') {
         this.audio.sfx('save'); this.unlockHere(); this.save();
@@ -355,7 +358,7 @@ class Game {
         try { this.battle.ui?.hide(); this.battle.clearUnits(); } catch (e2) { console.error(e2); }
         res = opts.random ? 'flee' : 'win';
       }
-      if (res !== 'lose') break;
+      if (res !== 'lose') { afterBattle(this); break; } // a shrine's blessing counts down
       const palace = !!parsePalace(this.field.mapId);
       const choice = await this.gameOver(!!opts.random, palace);
       if (choice === 'retry') { const s = JSON.parse(snapshot); Object.assign(this.S, s); continue; }
@@ -364,6 +367,7 @@ class Game {
       // fallen: wake up in the camp, a tenth of the gold gone (in the palace much more: see palaceDeath)
       const P = palace ? this.palaceDeath() : null;
       const lost = P ? P.gold : Math.floor(this.S.gil * 0.1); if (!P) this.S.gil -= lost;
+      this.S.shrine = []; // falling ends every shrine's blessing
       healAll(this.S); await this.warp('town', 15, 18, 'down', { quiet: true }); await this.ui.fade(0, 400); this.busy = wasBusy;
       if (P) await this.ui.say('', `你倒在了死王宮殿……\n在營地醒來，失去了 ${lost} G 和經驗值。${P.items.length ? `\n\n宮殿裡拿到的東西掉了一半（${P.items.length} 件）：\n${P.items.slice(0, 12).join('、')}${P.items.length > 12 ? ' 等' : ''}` : ''}`, null);
       else this.ui.toast(`全隊倒下了……在營地醒來，掉了 ${lost} G`, 4000);
@@ -428,6 +432,7 @@ class Game {
     // a glowing ring on the ground: step on it to go back (the waypoint crystal offers the same)
     T.objs.push({ k: 'gate', x: 20, z: 20, w: 3, color: '#4a8aff', label: `▲ 傳送門：${name}`, back: true, portal: true }, { k: 'warp', x: 20, z: 20, w: 3, d: 1, to: P.map, tx: P.x, tz: P.z, dir: 'down', portal: true, label: name });
   }
+  devRestore() { restoreDevs(this); } // called by the field after a level is built
   hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
   partyFx(id) { return gearFx(this.S, id); }
   heroLook(id) { return this.S?.heroes?.[id] ? paperLook(this.S, id) : null; }

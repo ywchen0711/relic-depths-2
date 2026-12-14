@@ -751,6 +751,38 @@ PROP.bonepile = (c = {}) => {
   return p.outline('#2a2020');
 };
 PROP.npcMark = (c = {}) => { const p = new Px(8, 10); p.srect(2, 0, 4, 6, ramp(c.color || '#ffe04a')); p.srect(2, 7, 4, 3, ramp(c.color || '#ffe04a')); return p.outline(); };
+// ---- dungeon events: a shrine stone (its rune in the shrine's colour, grey once used) and a monster nest
+const GLYPH = {
+  star: (p, x, y, c) => { p.line(x, y - 3, x, y + 3, c); p.line(x - 3, y, x + 3, y, c); p.set(x - 1, y - 1, c); p.set(x + 1, y - 1, c); p.set(x - 1, y + 1, c); p.set(x + 1, y + 1, c); },
+  gem: (p, x, y, c, d) => { for (let k = 0; k <= 3; k++) { p.line(x - k, y - 3 + k, x + k, y - 3 + k, c); p.line(x - k, y + 3 - k, x + k, y + 3 - k, k === 3 ? c : d); } p.set(x - 1, y - 1, '#fff8e0'); },
+  sword: (p, x, y, c, d) => { p.line(x, y - 4, x, y + 2, c); p.line(x - 2, y + 2, x + 2, y + 2, d); p.line(x, y + 3, x, y + 4, d); },
+  shield: (p, x, y, c, d) => { p.rect(x - 3, y - 3, 7, 4, c); p.rect(x - 2, y + 1, 5, 2, c); p.set(x, y + 3, c); p.line(x, y - 3, x, y + 3, d); },
+  drop: (p, x, y, c, d) => { p.set(x, y - 4, c); p.line(x - 1, y - 2, x + 1, y - 2, c); p.ell(x + 0.5, y + 1.2, 2.6, 2.6, c); p.set(x + 1, y + 2, d); p.set(x - 1, y, '#fff8e0'); },
+  bolt: (p, x, y, c) => { p.line(x + 2, y - 4, x - 1, y, c); p.line(x - 1, y, x + 2, y, c); p.line(x + 2, y, x - 1, y + 4, c); p.line(x + 1, y - 4, x - 2, y, c); },
+  cross: (p, x, y, c) => { p.rect(x - 1, y - 3, 3, 7, c); p.rect(x - 3, y - 1, 7, 3, c); },
+};
+PROP.shrine = (c = {}) => {
+  const p = new Px(22, 36), st = c.stone || '#a49eaa', R = ramp(st), F = ramp(shade(st, -0.22));
+  const col = c.used ? '#56525c' : (c.color || '#8ae8ff'), C = ramp(col);
+  p.srect(1, 31, 20, 5, F); p.srect(3, 28, 16, 4, R); // a stepped foot
+  p.srect(4, 9, 14, 20, R); p.sell(11, 9.5, 7, 6, R); // the stone, round at the top
+  for (let y = 12; y < 27; y += 5) { p.set(5, y, R[2]); p.set(16, y + 2, R[2]); } // weathering
+  p.rect(6, 12, 10, 1, R[2]); p.rect(6, 26, 10, 1, R[2]); p.rect(6, 12, 1, 15, R[2]); p.rect(15, 12, 1, 15, R[2]); // the carved frame
+  p.ell(11, 19, 4.7, 4.7, C[2]); p.ell(11, 19, 3.7, 3.7, shade(st, -0.55)); // the rune's ring, cut deep
+  (GLYPH[c.icon] || GLYPH.star)(p, 11, 19, c.used ? '#6a6670' : C[0], c.used ? '#4a4650' : C[2]);
+  p.sell(11, 5.5, 2, 2, c.used ? ramp('#5a5660') : C); // a stone set in the top
+  return p.outline('#1c1424');
+};
+PROP.nest = (c = {}) => {
+  const p = new Px(38, 26), R = ramp('#5e4a40'), D = ramp('#3e302c');
+  p.sell(19, 19, 18, 8, D); p.sell(11, 17, 9, 7, R); p.sell(27, 16, 10, 8, R); p.sell(19, 14, 9, 7, R); // the mound
+  for (let i = 0; i < 6; i++) p.line(6 + i * 5, 12 - (i % 2) * 2, 5 + i * 5 + (i % 3), 4 + (i % 2) * 3, D[2]); // stakes jutting out of it
+  p.sell(19, 20, 7, 5, ramp(c.used ? '#2a2020' : '#140a0a')); // its mouth
+  if (!c.used) for (const [x, y, k] of [[15, 19, '#ff4a2a'], [17, 19, '#ff4a2a'], [21, 21, '#ffaa2a'], [23, 21, '#ffaa2a']]) p.set(x, y, k);
+  else { p.sell(19, 23, 5, 2, ramp('#6a5a50')); }
+  bone(p, 1, 24, 8, 22); bone(p, 29, 23, 36, 24); skull(p, 31, 20, 0.9); skull(p, 6, 19, 0.8); bone(p, 12, 25, 16, 23);
+  return p.outline('#100808');
+};
 export function propPx(kind, c = {}) { reseed(kind.length * 311 + JSON.stringify(c).length * 17); const p = PROP[kind](c); p.kind = kind; p.colors = c; return p; }
 // the painted high-resolution version of a prop when there is one, else the pixel sprite
 export function propCanvas(px) { return (px.kind && hdProp(px.kind, px.colors, px.w, px.h)) || px.canvas(); }
