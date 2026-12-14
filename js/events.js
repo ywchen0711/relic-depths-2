@@ -24,9 +24,10 @@ export function elitePack(S, def, kind = 'champion', r = Math.random) {
   if (kind === 'pack') for (let i = 0; i < n; i++) { troop.push(pick(pool, r)); mods.push({ rank: 0, mods: [], lv: lv + 1 }); }
   else if (kind === 'champion') { const m = pickN(modKeys, 1).concat(r() < 0.6 ? pickN(powKeys, 1) : []); for (let i = 0; i < n; i++) { troop.push(main); mods.push({ rank: 1, mods: m, lv: lv + 1 }); } }
   else {
-    troop.push(main); mods.push({ rank: 2, mods: [...pickN(modKeys, 2 + (S.diff > 0 ? 1 : 0)), ...pickN(powKeys, 1)], lv: lv + 2, name: pick(UNIQ_A, r) + pick(UNIQ_B, r) });
+    // a unique with two champion escorts (not three) at the level's own level: a hard fight, not a wall
+    troop.push(main); mods.push({ rank: 2, mods: [...pickN(modKeys, 1 + (S.diff > 0 ? 1 : 0)), ...pickN(powKeys, 1)], lv: lv + 1, name: pick(UNIQ_A, r) + pick(UNIQ_B, r) });
     const esc = pick(pool, r), m = pickN(modKeys, 1);
-    for (let i = 1; i < n; i++) { troop.push(esc); mods.push({ rank: 1, mods: m, lv: lv + 1 }); }
+    for (let i = 1; i < Math.min(n, 3); i++) { troop.push(esc); mods.push({ rank: 1, mods: m, lv }); }
   }
   return { troop, mods };
 }
@@ -98,7 +99,7 @@ async function trap(G, it) {
 // ---------------------------------------------------------------- the monster nest: three waves, then its hoard
 async function nest(G, devId, from) {
   const S = G.S, d = G.field.def; if (used(G, devId)) return;
-  const ok = await G.ui.yesno('魔物巢穴\n四周堆滿了白骨，深處傳來低吼聲。\n踏進去會連續遭遇三波魔物，中途不能休息；\n打倒所有魔物，就能拿到巢穴深處的寶藏。\n\n要踏進巢穴嗎？');
+  const ok = await G.ui.yesno('魔物巢穴\n四周堆滿了白骨，深處傳來低吼聲。\n踏進去會連續遭遇三波魔物，每波之間只能喘口氣（回復 25%）；\n打倒所有魔物，就能拿到巢穴深處的寶藏。\n\n要踏進巢穴嗎？');
   if (!ok) { if (from === 'step') pushOut(G, devId); return; }
   const waves = [['pack', '第一波'], ['champion', '第二波：冠軍'], ['unique', '最後一波：巢穴之主']];
   for (let w = 0; w < waves.length; w++) {
@@ -106,6 +107,10 @@ async function nest(G, devId, from) {
     const res = await fightPack(G, elitePack(S, d, waves[w][0]), { noFlee: false });
     if (res === 'lose') return;
     if (res !== 'win') { await G.ui.say('', '你們逃出了巢穴……\n魔物們又聚集了起來。', null); pushOut(G, devId); return; }
+    if (w < waves.length - 1) { // a breath between waves: a quarter of HP and MP back for everyone still standing
+      for (const id of S.party) { const h = S.heroes[id], st = heroStats(S, id); if (h.hp > 0) { h.hp = Math.min(st.hp, h.hp + Math.round(st.hp * 0.25)); h.mp = Math.min(st.mp, h.mp + Math.round(st.mp * 0.25)); } }
+      G.ui.toast('<span style="color:#8aff9a">喘口氣……HP 與 MP 回復 25%</span>', 1800);
+    }
   }
   markUsed(G, devId);
   const it = G.field.built.interact.find(x => x.kind === 'dev' && x.id === devId); await it?.setUsed?.(G);

@@ -29,6 +29,7 @@ await page.evaluate(async () => {
   for (const c of ['paladin', 'sorc']) try { P.addHero(CE.S, c, 60); } catch (e) { }
   for (const id of CE.S.party) CE.S.heroes[id].lv = Math.max(60, CE.S.heroes[id].lv);
   const f0 = CE.fight.bind(CE); window.fightLog = []; CE.fight = async (o) => { const r = await f0(o); fightLog.push(r + ':' + o.troop.join('+')); return r; };
+  { const L = await import('/js/loot.js?v=1'); for (let k = 0; k < 60; k++) P.addItem(CE.S, L.rollItem(CE.S, 45, { rarity: 2 }), 1); for (const id of CE.S.party) CE.ui.optimize(id); } // gear for their level, so the elite fights end in time
   P.healAll(CE.S); CE.S.settings.auto = true; CE.S.settings.speed = 4; CE.noEncounters = true; CE.S.gil = 500000; CE.ui.hud();
 });
 // a level with every kind of event on it
@@ -85,7 +86,7 @@ if (sh) {
   const r = await S((id) => ({ used: CE.S.chests.includes(id), items: Object.keys(CE.S.items).length, hp: CE.S.party.map(i => CE.S.heroes[i].hp) }), o.id);
   check(r.used && r.items > n0, `trap room: opened, items ${n0}->${r.items}, hp ${r.hp}`); }
 // ---- the nest: say no first (pushed back out), then three waves
-{ const o = await page.evaluate(() => { const o = CE.field.def.objs.find(o => o.k === 'event' && o.id === 'nest'); CE.field.placePlayer(o.x + 2, o.z + 4, 'up'); return plain(o); });
+{ const o = await page.evaluate(async () => { const P = await import('/js/party.js?v=1'); P.healAll(CE.S); /* the trap may have left the party hurt: go in rested */ const o = CE.field.def.objs.find(o => o.k === 'event' && o.id === 'nest'); CE.field.placePlayer(o.x + 2, o.z + 4, 'up'); return plain(o); });
   await drive('CE.runEvent("nest", CE.field.def.objs.find(o => o.k === "event" && o.id === "nest"))', { onChooser: (t) => null });
   // (said yes above by Z): three waves
   const r = await S((o) => ({ used: CE.S.chests.includes(o.nest), battles: CE.S.battles }), o);
