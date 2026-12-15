@@ -15,6 +15,7 @@ import { personSheet, battleSheet } from './pixel.js?v=2';
 import { lookOf } from './field.js?v=2';
 import { renderWeaponIcon, setDepth, isPaper } from './voxel.js?v=1';
 import { renderBeast, hasBeast } from './paperbeast.js?v=1';
+import { pickArt, artURL } from './paintbeast.js?v=1';
 import { renderPortrait } from './paperdoll.js?v=3';
 import { jewelIcon, bagIcon, runeIcon, signatureColors } from './art2.js?v=1';
 import { rowOf, setRow, ROW_N } from './tactics.js?v=1';
@@ -717,14 +718,15 @@ export class UI {
     const fresh0 = (id) => !(kills[id]) && !S.flags['seen_' + id] && PREVIEW.has(id);
     const list = Object.keys(ENEMIES).filter(id => !id.endsWith('_trial')).sort((a, b) => (fresh0(b) - fresh0(a)) || ENEMIES[a].lv - ENEMIES[b].lv);
     const met = list.filter(id => kills[id] || S.flags['seen_' + id]).length;
-    const pic = (id) => { try { const E = ENEMIES[id]; if (isPaper() && hasBeast(E.kind) && !E.look) return renderBeast(E, id, { w: 150, h: 128 }).toDataURL(); const px = enemyPx(id, E); return px.canvas(px.ext ? 3 : px.res === 2 ? 2 : 3).toDataURL(); } catch (e) { return ''; } };
+    const pic = (id) => { try { const E = ENEMIES[id]; if (isPaper() && !E.look) { const p = pickArt(E, id); if (p) return artURL(p.id); } if (isPaper() && hasBeast(E.kind) && !E.look) return renderBeast(E, id, { w: 150, h: 128 }).toDataURL(); const px = enemyPx(id, E); return px.canvas(px.ext ? 3 : px.res === 2 ? 2 : 3).toDataURL(); } catch (e) { return ''; } };
+    const picF = (id) => { const E = ENEMIES[id], p = isPaper() && !E.look && pickArt(E, id); return `object-fit:contain;filter:${p?.filter || ''} drop-shadow(0 0 1px #2b1d2c)`; };
     const known = (id) => kills[id] || S.flags['seen_' + id] || PREVIEW.has(id);
     await this.choose(list.map((id, n) => { const k = kills[id] || 0, E = ENEMIES[id], fresh = !k && !S.flags['seen_' + id] && PREVIEW.has(id); return { label: known(id) ? E.name + (fresh ? ' <span style="color:#7affa0;font-size:11px">NEW</span>' : '') : '？？？', sub: `Lv ${E.lv}${k ? '　' + k : ''}` }; }), {
       title: `怪物圖鑑　${met}/${list.length}`, cls: 'items', info: (n) => {
         const id = list[n], E = ENEMIES[id], k = kills[id] || 0;
         if (!known(id)) return '<div class="gi"><h4>？？？</h4><p>還沒有遇過。</p></div>';
         const rev = new Set(S.flags['seen_' + id] || []); const weak = k >= 3 ? E.weak : E.weak.filter(w => rev.has(w));
-        return `<div class="gi bst"><img src="${pic(id)}"><h4>${E.name}${E.boss ? '　〔頭目〕' : ''}</h4><div class="gi-kind">Lv ${E.lv}　${FAM_N[E.fam] || ''}系　HP ${Math.round(E.hp * balanceFor(id, E, S.settings.diff)[0])}　打倒 ${k} 隻</div>
+        return `<div class="gi bst"><img src="${pic(id)}" style="${picF(id)}"><h4>${E.name}${E.boss ? '　〔頭目〕' : ''}</h4><div class="gi-kind">Lv ${E.lv}　${FAM_N[E.fam] || ''}系　HP ${Math.round(E.hp * balanceFor(id, E, S.settings.diff)[0])}　打倒 ${k} 隻</div>
           <div>${E.traits.map(t => TRAIT_N[t] ? `<div class="gi-trait">${TRAIT_N[t][0]} ${TRAIT_N[t][1]}：${TRAIT_N[t][2]}</div>` : '').join('')}</div>
           <div>弱點：${weak.map(w => ICON[w] || w).join(' ') || '？'}${E.weak.length > weak.length ? ' ？' : ''}　${E.resist?.length ? '抗性：' + E.resist.map(w => ICON[w] || w).join(' ') : ''}</div>
           <div class="bst-drops">${(E.drops || []).map(([d, ch], s) => `<div><small>${DROP_N[s]}</small>${k ? (seen[id + ':' + s] ? '✓ ' : '') + itemName(d) : '？？？'}${k ? `<em>${ch >= 1 ? '必定' : Math.round(ch * 1000) / 10 + '%'}</em>` : ''}</div>`).join('')}</div>

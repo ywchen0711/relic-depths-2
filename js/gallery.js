@@ -10,6 +10,7 @@ import { paperLook, gearLook, gearAccent } from './party.js?v=1';
 import { renderPortrait, FACES, styleOf } from './paperdoll.js?v=3';
 import { renderWeaponIcon, isPaper } from './voxel.js?v=1';
 import { renderBeast, hasBeast } from './paperbeast.js?v=1';
+import { beastImg, pickArt } from './paintbeast.js?v=1';
 import { monsterPx, enemyPx } from './pixel.js?v=2';
 import { BESTIARY_NEW, PREVIEW } from './monsters.js?v=1';
 import { FAM_N, WTYPES } from './content.js?v=1';
@@ -136,8 +137,8 @@ async function monstersTab(m) {
   const fams = {};
   for (const id of BESTIARY_NEW) { const E = ENEMIES[id]; (fams[E.fam || 'other'] ||= []).push(id); }
   const paper = (id) => isPaper() && hasBeast(ENEMIES[id].kind) && !ENEMIES[id].look;
-  const pic = (id, big) => { try { if (paper(id)) { const c = renderBeast(ENEMIES[id], id, { w: big ? 220 : 150, h: big ? 190 : 128 }); c.className = 'beast'; return c; } const px = enemyPx(id, ENEMIES[id]), c = px.canvas(px.ext ? 3 : 1); c.className = 'pix'; return c; } catch (e) { console.error(id, e); return document.createElement('canvas'); } };
-  m.innerHTML = `<h2>怪物</h2><p class="sub">共 ${BESTIARY_NEW.length} 種一般怪物和 ${bosses.length} 位首領。🆕 是二代新增的造型。怪物和英雄一樣是紙片人偶：每個家族各有一套關節（頭、下顎、腳、翅膀、尾巴、手臂、觸手），戰鬥中會蓄力、撲咬、揮擊、施法，被打中會縮一下，倒下時整張紙片往後倒。（3D 方塊模式仍使用 <a href="https://opengameart.org/content/dungeon-crawl-32x32-tiles-supplemental" target="_blank">Dungeon Crawl Stone Soup</a> 的開源圖塊。）</p><div id="mons"></div>`;
+  const pic = (id, big) => { try { const im = isPaper() && !ENEMIES[id].look && beastImg(ENEMIES[id], id, { w: big ? 220 : 150, h: big ? 190 : 128 }); if (im) return im; if (paper(id)) { const c = renderBeast(ENEMIES[id], id, { w: big ? 220 : 150, h: big ? 190 : 128 }); c.className = 'beast'; return c; } const px = enemyPx(id, ENEMIES[id]), c = px.canvas(px.ext ? 3 : 1); c.className = 'pix'; return c; } catch (e) { console.error(id, e); return document.createElement('canvas'); } };
+  m.innerHTML = `<h2>怪物</h2><p class="sub">共 ${BESTIARY_NEW.length} 種一般怪物和 ${bosses.length} 位首領。🆕 是二代新增的造型。怪物是暗黑幻想風的原創彩繪（和「怪物圖庫」的幻想風同一套畫法，在本機用開源模型 Animagine XL 4.0 繪製），立在戰場上像立牌：會呼吸、搖晃，飛行的會上下浮動，蓄力時往後仰、攻擊時往前撲、施法時發光升起，被打中會震動閃紅，倒下時整張往後倒。還沒有專屬畫作的怪物借用同家族的畫，換成自己的顏色。（3D 方塊模式仍使用 <a href="https://opengameart.org/content/dungeon-crawl-32x32-tiles-supplemental" target="_blank">Dungeon Crawl Stone Soup</a> 的開源圖塊。）</p><div id="mons"></div>`;
   const box = $('#mons');
   // every family once, in the four beats of a battle: at rest, the wind-up, the blow, the flinch
   if (isPaper()) {
@@ -145,9 +146,9 @@ async function monstersTab(m) {
     const g = document.createElement('div'); g.className = 'grid'; g.style.setProperty('--w', '330px'); box.appendChild(g);
     const seen = new Set();
     for (const [id, E] of Object.entries(ENEMIES)) {
-      if (E.look || seen.has(E.kind) || !hasBeast(E.kind)) continue; seen.add(E.kind);
+      if (E.look || seen.has(E.kind) || !(pickArt(E, id) || hasBeast(E.kind))) continue; seen.add(E.kind);
       const d = document.createElement('div'); d.className = 'card'; const r = document.createElement('div'); r.className = 'row'; r.style.cssText = 'justify-content:center;flex-wrap:nowrap;gap:0';
-      for (const pose of ['idle', 'wind', 'strike', 'hurt']) { const c = renderBeast(E, id, { w: 80, h: 72, pose }); c.style.width = '80px'; r.appendChild(c); }
+      for (const pose of ['idle', 'wind', 'strike', 'hurt']) { const c = beastImg(E, id, { w: 80, h: 72, pose }) || renderBeast(E, id, { w: 80, h: 72, pose }); c.style.width = '80px'; r.appendChild(c); }
       d.appendChild(r); d.insertAdjacentHTML('beforeend', `<b>${esc(E.name)}</b><i>${esc(FAM_N[E.fam] || E.kind)}</i>`); g.appendChild(d);
     }
     await tick();

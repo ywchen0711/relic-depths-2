@@ -6,7 +6,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { Sprite, Particles, skyDome, blobShadow } from './render.js?v=1';
 import { battleSheet, monsterPx, enemyPx, propPx, propCanvas, tileTex, texFrom, BPOSE } from './pixel.js?v=2';
 import { VoxelSprite, isPaper } from './voxel.js?v=1';
-import { PaperBeast, hasBeast } from './paperbeast.js?v=1';
+import { makeBeast } from './paintbeast.js?v=1';
 import { personModel, renderPortrait, RANGED } from './paperdoll.js?v=3';
 import { HEROES, ECHOES, SKILLS, GEAR, ENEMIES, ITEMS, SUMMONS, ELEM, WPN, ICON, ELEM_COLOR, PASSIVES } from './data.js?v=1';
 import { heroStats, skillsOf, weaponType, addItem, itemName, hands, gearFx, artsOf, spellsOf, shieldOf, gainAP, addEcho } from './party.js?v=1';
@@ -172,7 +172,7 @@ export class Battle {
     const scale = (E.boss ? 1.45 : 1.35) * (E.scale || 1); // bigger than in Crystal Echoes, so the art reads from the far camera
     let spr;
     if (E.look) spr = personModel(E.look, { scale: 1.5 * (E.scale || 1), battle: true, angle: Math.PI / 2 - 0.45, glow: 0.16 }); // the seven heroes: paper dolls like the party, facing it
-    else if (isPaper() && hasBeast(E.kind)) spr = new PaperBeast(E, { id: eid }); // the bestiary as paper cut-outs (paperbeast.js)
+    else if ((spr = makeBeast(E, { id: eid }))) {} // the bestiary as painted standees (paintbeast.js), else paper cut-outs
     else { let px = enemyPx(eid, E); if (E.kind !== 'knight' || px.ext) px = px.flip(); spr = new VoxelSprite(px, { scale }); }
     const st = { hp: E.hp, mp: 999, atk: E.atk, def: E.def, mag: E.mag, spr: E.spr, spd: E.spd };
     const bal = balanceFor(opts.mod ? '_' : eid, E, this.G.S.settings.diff); // dungeon monsters all use the general line st.hp = Math.round(st.hp * bal[0]); st.atk = Math.round(st.atk * bal[1]); st.mag = Math.round(st.mag * bal[1]);
@@ -222,8 +222,8 @@ export class Battle {
   addMinion(rec, i) {
     const pos = MSLOTS[i]; const ref = Object.values(ENEMIES).find(E => E.kind === rec.kind);
     let spr;
-    if (isPaper() && hasBeast(rec.kind)) spr = new PaperBeast({ kind: rec.kind, name: rec.name, colors: ref?.colors || {} }, { scale: rec.big ? 0.85 : 0.63, face: -1, glow: 0.3 }); // turned to face the enemies
-    else spr = new VoxelSprite(monsterPx(rec.kind, ref?.colors || {}), { scale: rec.big ? 1.15 : 0.85, glow: 0.3 }); // monster art faces left already: toward the enemies
+    spr = makeBeast({ kind: rec.kind, name: rec.name, colors: ref?.colors || {} }, { scale: rec.big ? 0.85 : 0.63, face: -1, glow: 0.5 }); // turned to face the enemies
+    if (!spr) spr = new VoxelSprite(monsterPx(rec.kind, ref?.colors || {}), { scale: rec.big ? 1.15 : 0.85, glow: 0.3 }); // monster art faces left already: toward the enemies
     const u = { side: 'party', minion: true, rec, id: 'mn' + i, name: rec.name, hero: null, owner: rec.owner, lv: rec.lv, st: { ...rec.st }, hp: Math.min(rec.hp, rec.st.hp), mp: 0, hands: [], fx: {}, on: [], limit: 0, buffs: {}, status: {}, spr, home: pos, color: '#b8e8a0', immuneSet: new Set(), block: 0, alive: true, act: rec.act, wpn: null };
     this.addSprite(u, pos[0], pos[1]); spr.popDelay = 0.4 + i * 0.07;
     this.units.push(u);
@@ -1278,8 +1278,8 @@ export class Battle {
     u.mp -= cost;
     await this.ui.banner(D.name, '召喚', '#ffb04a');
     let spr;
-    if (isPaper() && hasBeast(D.look)) spr = new PaperBeast({ kind: D.look, name: D.name, colors: D.colors || {}, boss: true }, { scale: 1.55, face: -1, glow: 0.4 });
-    else { let px = monsterPx(D.look, D.colors); if (D.look !== 'knight') px = px.flip().flip(); spr = new VoxelSprite(px, { scale: 2.3, glow: 0.4 }); } // summons face the enemies (left), their art already faces left
+    spr = makeBeast({ kind: D.look, name: D.name, colors: D.colors || {}, boss: true }, { scale: 1.55, face: -1, glow: 0.6 });
+    if (!spr) { let px = monsterPx(D.look, D.colors); if (D.look !== 'knight') px = px.flip().flip(); spr = new VoxelSprite(px, { scale: 2.3, glow: 0.4 }); } // summons face the enemies (left), their art already faces left
     spr.pop = 1;
     const su = { side: 'summon', sid, D, name: D.name, spr, st: { atk: u.st.mag * 1.1, mag: u.st.mag * 1.2, spd: u.st.spd, hp: 1, def: 0, spr: 0 }, buffs: {}, status: {}, alive: true, turns: 0, on: [], x: 7, z: -0.5, y: 0, ox: 0, oy: 0, flash: 0, maxT: u.key === 'pact' ? 4 : 3, pact: u.key === 'pact', up: u.on.includes('p_summonup') ? 1.3 : 1 };
     spr.mesh.position.set(7, 0, -0.5); spr.mesh.rotation.y = -0.4; this.scene.add(spr.mesh);
