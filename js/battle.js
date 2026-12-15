@@ -6,7 +6,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { Sprite, Particles, skyDome, blobShadow } from './render.js?v=1';
 import { battleSheet, monsterPx, enemyPx, propPx, propCanvas, tileTex, texFrom, BPOSE } from './pixel.js?v=2';
 import { VoxelSprite, isPaper } from './voxel.js?v=1';
-import { makeBeast } from './paintbeast.js?v=1';
+import { makeBeast } from './paintbeast.js?v=2';
 import { personModel, renderPortrait, RANGED } from './paperdoll.js?v=3';
 import { HEROES, ECHOES, SKILLS, GEAR, ENEMIES, ITEMS, SUMMONS, ELEM, WPN, ICON, ELEM_COLOR, PASSIVES } from './data.js?v=1';
 import { heroStats, skillsOf, weaponType, addItem, itemName, hands, gearFx, artsOf, spellsOf, shieldOf, gainAP, addEcho } from './party.js?v=1';

@@ -6,7 +6,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { isPaper, easeBack, camYaw, POP_T, toLayer } from './voxel.js?v=1';
 import { PaperBeast, hasBeast } from './paperbeast.js?v=1';
-import { ART } from './monart.js?v=1';
+import { ART } from './monart.js?v=2';
 
 const INK = '#2b1d2c';
 const BIG = new Set(['dragon', 'hydra', 'ogre', 'golem', 'tree', 'beast', 'serpent', 'octopus', 'lord', 'mech', 'gargoyle', 'worm']);
