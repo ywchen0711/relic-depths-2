@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>beast sheet</title>
+<style>body{background:#e8e0d0;margin:0;font:11px sans-serif}#g{display:flex;flex-wrap:wrap;gap:2px}.c{background:#f4ecdc;text-align:center}.c canvas{display:block}</style>
+<div id="g"></div>
+<script type="module">
+// dev sheet: ?kinds=a,b&poses=idle,wind,strike,hurt  or ?all=1 (every monster, idle)
+import { renderBeast } from '/js/paperbeast.js?v=1';
+const { ENEMIES } = await import('/js/data.js?v=1'); await import('/js/content.js?v=1');
+const q = new URLSearchParams(location.search), poses = (q.get('poses') || 'idle').split(',');
+let ids;
+if (q.get('ids')) ids = q.get('ids').split(',');
+else if (q.get('all')) ids = Object.keys(ENEMIES).filter(id => !ENEMIES[id].look).slice(+(q.get('from') || 0), +(q.get('to') || 9999));
+else { const seen = new Set(), kinds = q.get('kinds')?.split(','); ids = []; for (const [id, E] of Object.entries(ENEMIES)) { if (E.look || seen.has(E.kind) || (kinds && !kinds.includes(E.kind))) continue; seen.add(E.kind); ids.push(id); } }
+const g = document.getElementById('g'); window.errs = [];
+for (const id of ids) for (const pose of poses) {
+  const d = document.createElement('div'); d.className = 'c';
+  try { d.appendChild(renderBeast(ENEMIES[id], id, { w: +(q.get('w') || 164), h: +(q.get('h') || 140), pose })); } catch (e) { window.errs.push(id + ': ' + e.message); d.style.background = '#f88'; }
+  d.append(`${ENEMIES[id].name} ${ENEMIES[id].kind} ${pose === 'idle' ? '' : pose}`); g.appendChild(d);
+}
+window.done = true;
+</script>

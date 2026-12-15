@@ -13,7 +13,8 @@ import { monsterPx, enemyPx } from './pixel.js?v=2';
 import { PREVIEW } from './monsters.js?v=1';
 import { personSheet, battleSheet } from './pixel.js?v=2';
 import { lookOf } from './field.js?v=2';
-import { renderWeaponIcon, setDepth } from './voxel.js?v=1';
+import { renderWeaponIcon, setDepth, isPaper } from './voxel.js?v=1';
+import { renderBeast, hasBeast } from './paperbeast.js?v=1';
 import { renderPortrait } from './paperdoll.js?v=3';
 import { jewelIcon, bagIcon, runeIcon, signatureColors } from './art2.js?v=1';
 import { rowOf, setRow, ROW_N } from './tactics.js?v=1';
@@ -716,7 +717,7 @@ export class UI {
     const fresh0 = (id) => !(kills[id]) && !S.flags['seen_' + id] && PREVIEW.has(id);
     const list = Object.keys(ENEMIES).filter(id => !id.endsWith('_trial')).sort((a, b) => (fresh0(b) - fresh0(a)) || ENEMIES[a].lv - ENEMIES[b].lv);
     const met = list.filter(id => kills[id] || S.flags['seen_' + id]).length;
-    const pic = (id) => { try { const E = ENEMIES[id]; const px = enemyPx(id, E); return px.canvas(px.ext ? 3 : px.res === 2 ? 2 : 3).toDataURL(); } catch (e) { return ''; } };
+    const pic = (id) => { try { const E = ENEMIES[id]; if (isPaper() && hasBeast(E.kind) && !E.look) return renderBeast(E, id, { w: 150, h: 128 }).toDataURL(); const px = enemyPx(id, E); return px.canvas(px.ext ? 3 : px.res === 2 ? 2 : 3).toDataURL(); } catch (e) { return ''; } };
     const known = (id) => kills[id] || S.flags['seen_' + id] || PREVIEW.has(id);
     await this.choose(list.map((id, n) => { const k = kills[id] || 0, E = ENEMIES[id], fresh = !k && !S.flags['seen_' + id] && PREVIEW.has(id); return { label: known(id) ? E.name + (fresh ? ' <span style="color:#7affa0;font-size:11px">NEW</span>' : '') : '？？？', sub: `Lv ${E.lv}${k ? '　' + k : ''}` }; }), {
       title: `怪物圖鑑　${met}/${list.length}`, cls: 'items', info: (n) => {

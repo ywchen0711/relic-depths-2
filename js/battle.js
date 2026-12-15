@@ -5,7 +5,8 @@ import { balanceFor } from './balance.js?v=1';
 import * as THREE from '../lib/three.module.min.js';
 import { Sprite, Particles, skyDome, blobShadow } from './render.js?v=1';
 import { battleSheet, monsterPx, enemyPx, propPx, propCanvas, tileTex, texFrom, BPOSE } from './pixel.js?v=2';
-import { VoxelSprite } from './voxel.js?v=1';
+import { VoxelSprite, isPaper } from './voxel.js?v=1';
+import { PaperBeast, hasBeast } from './paperbeast.js?v=1';
 import { personModel, renderPortrait, RANGED } from './paperdoll.js?v=3';
 import { HEROES, ECHOES, SKILLS, GEAR, ENEMIES, ITEMS, SUMMONS, ELEM, WPN, ICON, ELEM_COLOR, PASSIVES } from './data.js?v=1';
 import { heroStats, skillsOf, weaponType, addItem, itemName, hands, gearFx, artsOf, spellsOf, shieldOf, gainAP, addEcho } from './party.js?v=1';
@@ -171,6 +172,7 @@ export class Battle {
     const scale = (E.boss ? 1.45 : 1.35) * (E.scale || 1); // bigger than in Crystal Echoes, so the art reads from the far camera
     let spr;
     if (E.look) spr = personModel(E.look, { scale: 1.5 * (E.scale || 1), battle: true, angle: Math.PI / 2 - 0.45, glow: 0.16 }); // the seven heroes: paper dolls like the party, facing it
+    else if (isPaper() && hasBeast(E.kind)) spr = new PaperBeast(E, { id: eid }); // the bestiary as paper cut-outs (paperbeast.js)
     else { let px = enemyPx(eid, E); if (E.kind !== 'knight' || px.ext) px = px.flip(); spr = new VoxelSprite(px, { scale }); }
     const st = { hp: E.hp, mp: 999, atk: E.atk, def: E.def, mag: E.mag, spr: E.spr, spd: E.spd };
     const bal = balanceFor(opts.mod ? '_' : eid, E, this.G.S.settings.diff); // dungeon monsters all use the general line st.hp = Math.round(st.hp * bal[0]); st.atk = Math.round(st.atk * bal[1]); st.mag = Math.round(st.mag * bal[1]);
@@ -219,8 +221,9 @@ export class Battle {
   // ---------------------------------------------------------------- minions (summons that stay from battle to battle)
   addMinion(rec, i) {
     const pos = MSLOTS[i]; const ref = Object.values(ENEMIES).find(E => E.kind === rec.kind);
-    const px = monsterPx(rec.kind, ref?.colors || {}); // monster art faces left already: toward the enemies
-    const spr = new VoxelSprite(px, { scale: rec.big ? 1.15 : 0.85, glow: 0.3 });
+    let spr;
+    if (isPaper() && hasBeast(rec.kind)) spr = new PaperBeast({ kind: rec.kind, name: rec.name, colors: ref?.colors || {} }, { scale: rec.big ? 0.85 : 0.63, face: -1, glow: 0.3 }); // turned to face the enemies
+    else spr = new VoxelSprite(monsterPx(rec.kind, ref?.colors || {}), { scale: rec.big ? 1.15 : 0.85, glow: 0.3 }); // monster art faces left already: toward the enemies
     const u = { side: 'party', minion: true, rec, id: 'mn' + i, name: rec.name, hero: null, owner: rec.owner, lv: rec.lv, st: { ...rec.st }, hp: Math.min(rec.hp, rec.st.hp), mp: 0, hands: [], fx: {}, on: [], limit: 0, buffs: {}, status: {}, spr, home: pos, color: '#b8e8a0', immuneSet: new Set(), block: 0, alive: true, act: rec.act, wpn: null };
     this.addSprite(u, pos[0], pos[1]); spr.popDelay = 0.4 + i * 0.07;
     this.units.push(u);
@@ -302,7 +305,7 @@ export class Battle {
   hasKey(k) { return this.allies.some(a => a.key === k); }
   debuffCount(t) { return Object.keys(t.status).filter(k => !['regen', 'haste', 'reflect', 'reraise', 'hidden', 'enraged'].includes(k)).length + Object.values(t.buffs).filter(b => b.v < 0).length; }
   addSprite(u, x, z) {
-    u.spr.mesh.position.set(x, 0, z); if (!u.spr.voxel) u.spr.mesh.rotation.x = -0.12; else if (u.side === 'enemy' && !u.spr.paperDoll) u.spr.mesh.rotation.y = 0.4;
+    u.spr.mesh.position.set(x, 0, z); if (!u.spr.voxel) u.spr.mesh.rotation.x = -0.12; else if (u.side === 'enemy' && !u.spr.paperDoll && !u.spr.beast) u.spr.mesh.rotation.y = 0.4;
     u.shadow = blobShadow(u.side === 'enemy' ? 0.3 * u.spr.w : 0.5); u.shadow.position.set(x, 0.02, z);
     this.scene.add(u.spr.mesh, u.shadow);
     u.x = x; u.z = z; u.y = 0; u.ox = 0; u.oy = 0; u.flash = 0;
@@ -1136,6 +1139,7 @@ export class Battle {
     this.number(t, d, o.weak ? '#ffe04a' : o.color || (t.side === 'party' ? '#ff8a8a' : '#ffffff'), o);
     t.flash = 1; t.shakeT = 0.3;
     if (t.side === 'party') { t.limit = Math.min(100, t.limit + Math.round(d / t.st.hp * 70 * (1 + (t.fx?.limitup || 0)) * ((t.key === 'rage' && t.hp < t.st.hp * 0.5) || (t.on?.includes('p_bloodrage') && t.hp < t.st.hp * 0.3) ? 2 : 1))); if (t.hp > 0) { t.spr.setFrame(BPOSE.hurt); t.hurtT = 0.45; } }
+    else if (t.hp > 0) t.spr.hurt?.();
     this.G.audio.sfx(o.weak ? 'weak' : 'hit');
     if (t.hp <= 0) t.dying = true;
     this.ui.refresh();
@@ -1183,6 +1187,7 @@ export class Battle {
     if (u.status.burn && (u.burnBy?.key === 'inferno' || u.burnBy?.fx?.spreadBurn)) for (const f of this.foes) this.setState(f, 'burn', 2, u.burnBy);
   }
   async fadeOut(u) {
+    u.spr.die?.(); // a paper monster falls over as it fades
     const m = u.spr.mat; m.transparent = true; m.alphaTest = 0;
     this.fx.emit({ x: u.x, y: u.spr.h * 0.5, z: u.z, n: 40, color: '#c8a0ff', speed: 2, up: 1.5, life: 1, size: 0.3, gravity: -1, spread: u.spr.w * 0.6 });
     let t = 0; while (t < 0.6) { t += await this.G.frame(); m.opacity = 1 - t / 0.6; m.color.setRGB(1 + t * 2, 0.6 + t, 1 + t * 2); }
@@ -1272,9 +1277,10 @@ export class Battle {
     if (u.mp < cost) { this.msg('MP不足！'); await wait(500); return; }
     u.mp -= cost;
     await this.ui.banner(D.name, '召喚', '#ffb04a');
-    let px = monsterPx(D.look, D.colors); if (D.look !== 'knight') px = px.flip().flip();
-    // summons face the enemies (left), their art already faces left
-    const spr = new VoxelSprite(px, { scale: 2.3, glow: 0.4 }); spr.pop = 1;
+    let spr;
+    if (isPaper() && hasBeast(D.look)) spr = new PaperBeast({ kind: D.look, name: D.name, colors: D.colors || {}, boss: true }, { scale: 1.55, face: -1, glow: 0.4 });
+    else { let px = monsterPx(D.look, D.colors); if (D.look !== 'knight') px = px.flip().flip(); spr = new VoxelSprite(px, { scale: 2.3, glow: 0.4 }); } // summons face the enemies (left), their art already faces left
+    spr.pop = 1;
     const su = { side: 'summon', sid, D, name: D.name, spr, st: { atk: u.st.mag * 1.1, mag: u.st.mag * 1.2, spd: u.st.spd, hp: 1, def: 0, spr: 0 }, buffs: {}, status: {}, alive: true, turns: 0, on: [], x: 7, z: -0.5, y: 0, ox: 0, oy: 0, flash: 0, maxT: u.key === 'pact' ? 4 : 3, pact: u.key === 'pact', up: u.on.includes('p_summonup') ? 1.3 : 1 };
     spr.mesh.position.set(7, 0, -0.5); spr.mesh.rotation.y = -0.4; this.scene.add(spr.mesh);
     this.summonU = su;
@@ -1381,8 +1387,8 @@ export class Battle {
       if (magic) { this.fx.emit({ x: u.x - 0.4, y: 0.4, z: u.z, n: 24, color: S.el ? ELEM_COLOR[[].concat(S.el)[0]] : '#fff4b0', speed: 1.2, up: 2.2, life: 0.7, size: 0.18, gravity: 0, spread: 0.8 }); this.G.audio.sfx('cast'); await wait(220); }
       else { u.spr.setFrame(BPOSE.strike); this.G.audio.sfx('swing'); }
     } else if (u.side === 'enemy') {
-      u.flash = 0.6;
-      let t = 0; while (t < 0.16) { t += await this.G.frame(); u.ox = 0.8 * Math.min(1, t / 0.16); }
+      u.flash = 0.6; u.spr.attack?.(magic ? 'cast' : 'wind'); // paper monsters rear back, or rise to cast
+      let t = 0; while (t < (u.spr.beast ? 0.24 : 0.16)) { t += await this.G.frame(); u.ox = 0.8 * Math.min(1, t / 0.16); }
     }
   }
   // the blow, the shot or the release, once per hit: guns kick and settle back on aim, blades swing, and a second hit winds up again
@@ -1400,11 +1406,12 @@ export class Battle {
     let t = 0; const ox = u.ox;
     while (t < 0.15) { t += await this.G.frame(); u.ox = ox * (1 - t / 0.15); }
     u.ox = 0; u.style = null; clearTimeout(u.relTimer);
-    if ((u.side === 'party' || u.spr?.act) && u.alive) u.spr.setFrame(BPOSE.idle);
+    if ((u.side === 'party' || u.spr?.act || u.spr?.beast) && u.alive) u.spr.setFrame(BPOSE.idle);
   }
   effect(anim, t, el, u, S) {
     const shooter = u && u !== t && u.style && ['gun', 'bow', 'throw'].includes(u.style) && u.spr?.tipWorld;
     if (u && u !== t && u.style && !(shooter && S?.art)) this.release(u); // ranged arts release themselves, at the moment they fire
+    if (u && u !== t && u.spr?.beast) u.spr.strike(); // a paper monster's bite, blow or spell lands
     if (S && (S.art || S.school) && u?.side === 'party') return this.vfx.hit(S, t, el, u); // arts and spells: see skillfx.js
     const x = t.x + (t.ox || 0), z = t.z, y = t.side === 'enemy' ? t.spr.h * 0.45 : 1.2;
     const col = ELEM_COLOR[el] || '#ffffff';
@@ -1472,7 +1479,7 @@ export class Battle {
     for (const u of [...this.units, ...(this.summonU ? [this.summonU] : [])]) {
       const breathe = u.side === 'party' && u.alive && !u.ox ? Math.sin(this.t * 3 + u.x) * 0.02 : 0;
       let sx = 0; if (u.shakeT > 0) { u.shakeT -= dt; sx = Math.sin(u.shakeT * 80) * 0.08; }
-      const bob = u.side === 'enemy' && u.alive && !u.broken && (u.E.kind === 'bat' || u.E.kind === 'bird' || u.E.kind === 'wisp') ? 0.6 + Math.sin(this.t * 4 + u.x) * 0.15 : u.side === 'summon' ? 0.4 + Math.sin(this.t * 2) * 0.15 : 0;
+      const bob = u.side === 'enemy' && u.alive && !u.broken && !u.spr.beast && (u.E.kind === 'bat' || u.E.kind === 'bird' || u.E.kind === 'wisp') ? 0.6 + Math.sin(this.t * 4 + u.x) * 0.15 : u.side === 'summon' ? 0.4 + Math.sin(this.t * 2) * 0.15 : 0;
       u.spr.tick?.(dt);
       if (u.E?.aura && u.alive && Math.random() < dt * 22) this.fx.emit({ x: u.x + (u.ox || 0) + (Math.random() - 0.5) * 1.2, y: 0.3 + Math.random() * 2.4, z: u.z + (Math.random() - 0.5) * 0.8, n: 1, color: u.E.aura, speed: 0.3, up: 1.1, life: 1.1, size: 0.2, gravity: -0.5, spread: 0.3 });
       u.spr.mesh.position.set(u.x + (u.ox || 0) + sx, (u.oy || 0) + bob + (u.spr.voxel && u.side === 'party' ? 0 : breathe), u.z);

@@ -8,7 +8,8 @@ import { BASES, UNIQUES, SETS, SET_ITEMS, previewGear, canWear, RARITY } from '.
 import { RUNES, runeColor } from './runes.js?v=1';
 import { paperLook, gearLook, gearAccent } from './party.js?v=1';
 import { renderPortrait, FACES, styleOf } from './paperdoll.js?v=3';
-import { renderWeaponIcon } from './voxel.js?v=1';
+import { renderWeaponIcon, isPaper } from './voxel.js?v=1';
+import { renderBeast, hasBeast } from './paperbeast.js?v=1';
 import { monsterPx, enemyPx } from './pixel.js?v=2';
 import { BESTIARY_NEW, PREVIEW } from './monsters.js?v=1';
 import { FAM_N, WTYPES } from './content.js?v=1';
@@ -134,16 +135,30 @@ async function monstersTab(m) {
   const bosses = [...new Set([...ACTS.map((a) => a.boss), 'deadking', 'tgoblin'])].filter((id) => ENEMIES[id]);
   const fams = {};
   for (const id of BESTIARY_NEW) { const E = ENEMIES[id]; (fams[E.fam || 'other'] ||= []).push(id); }
-  const pic = (id) => { try { const px = enemyPx(id, ENEMIES[id]), c = px.canvas(px.ext ? 3 : 1); c.className = 'pix'; return c; } catch (e) { return document.createElement('canvas'); } };
-  m.innerHTML = `<h2>怪物</h2><p class="sub">共 ${BESTIARY_NEW.length} 種一般怪物和 ${bosses.length} 位首領。🆕 是二代新增的造型。怪物圖採用 <a href="https://opengameart.org/content/dungeon-crawl-32x32-tiles-supplemental" target="_blank">Dungeon Crawl Stone Soup</a> 的開源圖塊（CC0），感謝 Crawl 的美術們。</p><div id="mons"></div>`;
+  const paper = (id) => isPaper() && hasBeast(ENEMIES[id].kind) && !ENEMIES[id].look;
+  const pic = (id, big) => { try { if (paper(id)) { const c = renderBeast(ENEMIES[id], id, { w: big ? 220 : 150, h: big ? 190 : 128 }); c.className = 'beast'; return c; } const px = enemyPx(id, ENEMIES[id]), c = px.canvas(px.ext ? 3 : 1); c.className = 'pix'; return c; } catch (e) { console.error(id, e); return document.createElement('canvas'); } };
+  m.innerHTML = `<h2>怪物</h2><p class="sub">共 ${BESTIARY_NEW.length} 種一般怪物和 ${bosses.length} 位首領。🆕 是二代新增的造型。怪物和英雄一樣是紙片人偶：每個家族各有一套關節（頭、下顎、腳、翅膀、尾巴、手臂、觸手），戰鬥中會蓄力、撲咬、揮擊、施法，被打中會縮一下，倒下時整張紙片往後倒。（3D 方塊模式仍使用 <a href="https://opengameart.org/content/dungeon-crawl-32x32-tiles-supplemental" target="_blank">Dungeon Crawl Stone Soup</a> 的開源圖塊。）</p><div id="mons"></div>`;
   const box = $('#mons');
+  // every family once, in the four beats of a battle: at rest, the wind-up, the blow, the flinch
+  if (isPaper()) {
+    const t = document.createElement('h3'); t.textContent = '怪物動作（待機 → 蓄力 → 攻擊 → 受傷）'; box.appendChild(t);
+    const g = document.createElement('div'); g.className = 'grid'; g.style.setProperty('--w', '330px'); box.appendChild(g);
+    const seen = new Set();
+    for (const [id, E] of Object.entries(ENEMIES)) {
+      if (E.look || seen.has(E.kind) || !hasBeast(E.kind)) continue; seen.add(E.kind);
+      const d = document.createElement('div'); d.className = 'card'; const r = document.createElement('div'); r.className = 'row'; r.style.cssText = 'justify-content:center;flex-wrap:nowrap;gap:0';
+      for (const pose of ['idle', 'wind', 'strike', 'hurt']) { const c = renderBeast(E, id, { w: 80, h: 72, pose }); c.style.width = '80px'; r.appendChild(c); }
+      d.appendChild(r); d.insertAdjacentHTML('beforeend', `<b>${esc(E.name)}</b><i>${esc(FAM_N[E.fam] || E.kind)}</i>`); g.appendChild(d);
+    }
+    await tick();
+  }
   const section = async (title, ids, big) => {
     const t = document.createElement('h3'); t.textContent = `${title}（${ids.length}）`; box.appendChild(t);
     const g = document.createElement('div'); g.className = 'grid'; g.style.setProperty('--w', big ? '220px' : '150px'); box.appendChild(g);
     for (const id of ids.sort((a, b) => ENEMIES[a].lv - ENEMIES[b].lv)) {
       const E = ENEMIES[id], d = document.createElement('div'); d.className = 'card';
-      const w = document.createElement('div'); w.className = 'monimg'; const c = pic(id); w.appendChild(c); d.appendChild(w);
-      const scale = big ? 1.5 : 1; c.style.height = Math.min(big ? 190 : 120, c.height * scale) + 'px'; if (big) w.style.height = '190px';
+      const w = document.createElement('div'); w.className = 'monimg'; const c = pic(id, big); w.appendChild(c); d.appendChild(w);
+      const scale = big ? 1.5 : 1; c.style.height = Math.min(big ? 190 : 120, c.height * (c.className === 'beast' ? 1 : scale)) + 'px'; if (big) w.style.height = '190px';
       d.insertAdjacentHTML('beforeend', `<b>${esc(E.name)}</b><i>Lv ${E.lv}${E.el ? '・' + E.el : ''}${E.boss ? '・首領' : ''}</i>${PREVIEW.has(id) ? '<span class="new">🆕</span>' : ''}`);
       g.appendChild(d);
     }
