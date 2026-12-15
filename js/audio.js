@@ -388,6 +388,10 @@ export class Audio {
       case 'weak': noise(0.15, 1400, 0.35); tone(320, 0.15, 'sawtooth', 0.12, 80); break;
       case 'guard': tone(1500, 0.09, 'triangle', 0.1, 900); noise(0.06, 4200, 0.18, 'highpass'); break;
       case 'swing': noise(0.1, 3000, 0.12, 'highpass'); break;
+      case 'shot': noise(0.05, 2600, 0.42, 'highpass'); noise(0.22, 420, 0.32, 'lowpass'); tone(140, 0.12, 'square', 0.12, 45); noise(0.04, 5200, 0.05, 'highpass', 0.32); break; // crack, boom, then the case on the floor
+      case 'bowshot': tone(210, 0.16, 'triangle', 0.1, 120); noise(0.12, 1800, 0.12, 'bandpass'); break;              // the string's twang and the whoosh
+      case 'draw': noise(0.24, 900, 0.05, 'bandpass'); tone(150, 0.24, 'sine', 0.035, 190); break;                    // the string creaking back
+      case 'throw': noise(0.25, 1200, 0.12, 'bandpass'); tone(600, 0.25, 'triangle', 0.04, 900); break;
       case 'cast': arp([660, 880, 1100], 0.04, 'triangle', 0.08); break;
       case 'break': arp([1568, 1175, 1568, 2093], 0.05, 'square', 0.12); noise(0.3, 2000, 0.3); break;
       case 'kill': tone(600, 0.3, 'triangle', 0.12, 80); break;

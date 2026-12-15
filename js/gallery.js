@@ -7,7 +7,7 @@ import { CLASSES, CLASS_ORDER } from './classes.js?v=1';
 import { BASES, UNIQUES, SETS, SET_ITEMS, previewGear, canWear, RARITY } from './loot.js?v=1';
 import { RUNES, runeColor } from './runes.js?v=1';
 import { paperLook, gearLook, gearAccent } from './party.js?v=1';
-import { renderPortrait, FACES } from './paperdoll.js?v=1';
+import { renderPortrait, FACES, styleOf } from './paperdoll.js?v=3';
 import { renderWeaponIcon } from './voxel.js?v=1';
 import { monsterPx, enemyPx } from './pixel.js?v=2';
 import { BESTIARY_NEW, PREVIEW } from './monsters.js?v=1';
@@ -16,7 +16,7 @@ import { ACTS } from './dungeon.js?v=1';
 import { jewelIcon, runeIcon, bagIcon, signatureColors } from './art2.js?v=1';
 import { SEVEN, SEVEN_ORDER, FORM_N } from './seven.js?v=1';
 import { SKILLS } from './data.js?v=1';
-import { Audio, SONG_LIST, SONG_N, songInfo } from './audio.js?v=2';
+import { Audio, SONG_LIST, SONG_N, songInfo } from './audio.js?v=3';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -104,6 +104,15 @@ async function facesTab(m) {
     h += '</div></div>';
     m.innerHTML = h + '<div id="status">繪製中…</div>'; await tick();
   }
+  // every weapon's attack in two beats: the wind-up and the blow (shots, arrows and spells leave from the weapon's tip in battle)
+  h += '<h2>武器出招</h2><p class="sub">每種武器都有自己的動作，分成「架勢」和「出招」兩拍：槍枝雙手平舉瞄準，開火時槍口閃光、往上後座、彈殼跳出，子彈由槍口射出；弓先搭箭拉弦，放箭後箭從弓上飛出；斧、鎚、大劍高舉過頭再劈下；長槍收在腰間再刺出；法杖舉起後杖頭指向敵人，法術從杖頭的寶珠發出。</p><div class="row" style="flex-wrap:wrap">';
+  const W8 = [['gun', '槍'], ['bow', '弓'], ['sword', '劍'], ['katana', '刀'], ['dagger', '短刃'], ['spear', '長槍'], ['axe', '斧'], ['hammer', '鎚'], ['greatsword', '大劍'], ['knuckle', '拳套'], ['whip', '鞭'], ['boomerang', '迴旋鏢'], ['staff', '法杖'], ['tome', '魔導書']];
+  const base = CLASSES.gunner.look;
+  for (const [w, n] of W8) {
+    const L = { ...base, hat: null, weapon: w, weaponTier: 3 }, st = styleOf(w);
+    h += `<div class="card"><div class="row" style="justify-content:center;flex-wrap:nowrap">${img(renderPortrait(L, 'full', 'fierce', st + ':wind'), 84)}${img(renderPortrait(L, 'full', 'fierce', st + ':hit'), 84)}</div><b>${n}</b><i>架勢 → 出招</i></div>`;
+  }
+  h += '</div>';
   m.innerHTML = h;
 }
 

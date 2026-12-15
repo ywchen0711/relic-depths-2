@@ -1,16 +1,16 @@
 // Crystal Echoes: wires the renderer, field, battles, menus, story and saving together.
 import * as THREE from '../lib/three.module.min.js';
 import { createRenderer, createPost } from './render.js?v=1';
-import { Field, setHeroLook } from './field.js?v=1';
+import { Field, setHeroLook } from './field.js?v=2';
 import { setDepth, setPaper, setPaperCam } from './voxel.js?v=1';
-import { Battle } from './battle.js?v=5';
-import { UI, fmtTime } from './ui.js?v=4';
-import { Audio } from './audio.js?v=2';
+import { Battle } from './battle.js?v=6';
+import { UI, fmtTime } from './ui.js?v=5';
+import { Audio } from './audio.js?v=3';
 import { Input } from './input.js?v=1';
 import { makeStory, QUESTS } from './town.js?v=2';
-import './menus.js?v=3';
-import './menus2.js?v=2';
-import { autoBuild } from './menus.js?v=3';
+import './menus.js?v=4';
+import './menus2.js?v=3';
+import { autoBuild } from './menus.js?v=4';
 import { restoreLoot, rollItem, dropLoot } from './loot.js?v=1';
 import { genRift, riftId, RIFT_AFX } from './rift.js?v=1';
 import { tick as bountyTick } from './bounty.js?v=1';

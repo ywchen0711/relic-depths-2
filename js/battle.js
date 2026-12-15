@@ -6,12 +6,12 @@ import * as THREE from '../lib/three.module.min.js';
 import { Sprite, Particles, skyDome, blobShadow } from './render.js?v=1';
 import { battleSheet, monsterPx, enemyPx, propPx, propCanvas, tileTex, texFrom, BPOSE } from './pixel.js?v=2';
 import { VoxelSprite } from './voxel.js?v=1';
-import { personModel, renderPortrait } from './paperdoll.js?v=1';
+import { personModel, renderPortrait, RANGED } from './paperdoll.js?v=3';
 import { HEROES, ECHOES, SKILLS, GEAR, ENEMIES, ITEMS, SUMMONS, ELEM, WPN, ICON, ELEM_COLOR, PASSIVES } from './data.js?v=1';
 import { heroStats, skillsOf, weaponType, addItem, itemName, hands, gearFx, artsOf, spellsOf, shieldOf, gainAP, addEcho } from './party.js?v=1';
 import { WTYPES, TRAIT_N, STATUS_N, STATUS_S, ELS, SCHOOL_N, ITEM_CATS, MASTERY_AT, ARTS_BY_TYPE, randomGear } from './content.js?v=1';
-import { lookOf } from './field.js?v=1';
-import { SkillFx } from './skillfx.js?v=1';
+import { lookOf } from './field.js?v=2';
+import { SkillFx } from './skillfx.js?v=2';
 import { rollItem } from './loot.js?v=1';
 import { rollRune, runeColor, PROC_ON } from './runes.js?v=1';
 import { scaleTo, MODS } from './dungeon.js?v=1';
@@ -590,7 +590,7 @@ export class Battle {
         }
         let tags = h.unarmed ? [] : [...W.tags, ...[].concat(h.fx.el || [])];
         if (u.enchant) tags.push(u.enchant.el);
-        const S = { type: 'phys', pow: mult, anim: ['bow', 'gun'].includes(h.type) ? 'arrow' : h.type === 'spear' ? 'thrust' : 'slash', tgt: 'enemy' };
+        const S = { type: 'phys', pow: mult, anim: ['bow', 'gun', 'boomerang'].includes(h.type) ? 'arrow' : h.type === 'spear' ? 'thrust' : 'slash', tgt: 'enemy' };
         if (h.type === 'tome') { S.type = 'mag'; S.pow = 1.0 * mult; const el = this.elOf(t); tags = ['tome', el, ...[].concat(h.fx.el || [])]; S.anim = { fire: 'fire', ice: 'ice', thunder: 'thunder', water: 'water', wind: 'wind', earth: 'quake', light: 'holy', dark: 'dark' }[el]; }
         const list = h.type === 'whip' || h.type === 'boomerang' ? this.foes : [t];
         const pw = h.type === 'whip' ? 0.5 : h.type === 'boomerang' ? 0.65 : 1;
@@ -1357,8 +1357,24 @@ export class Battle {
 
   // ---------------------------------------------------------------- animation helpers
   async actorAnim(u, S) {
+    const sp = u.spr, magic = S.type === 'mag' || S.type === 'heal' || S.type === 'buff' || S.type === 'debuff' || S.anim === 'scan';
+    // paper dolls wind up for the weapon in hand: aim the gun, draw the bow, raise the axe; the blow itself comes with the hit (release)
+    if (sp?.act && (u.side === 'party' || u.side === 'enemy')) {
+      const style = S.art && S.art === sp.wKind ? sp.styleFor(false) : sp.styleFor(magic); u.style = style; u.relT = -1;
+      sp.act(style, 'wind');
+      const ranged = RANGED.has(style), dir = u.side === 'party' ? -1 : 1, dist = (ranged ? 0.35 : 1.4) * (u.side === 'party' ? 1 : 0.6);
+      if (u.side === 'enemy') u.flash = 0.6;
+      const T = style === 'gun' || style === 'bow' ? 0.32 : style === 'heavy' || style === 'iai' ? 0.26 : 0.2;
+      let t = 0; while (t < T) { t += await this.G.frame(); u.ox = dir * dist * Math.min(1, t / 0.18); }
+      if (magic) {
+        const tip = sp.tipWorld(), col = S.el ? ELEM_COLOR[[].concat(S.el)[0]] : '#fff4b0';
+        this.fx.emit({ x: tip.x, y: tip.y, z: tip.z, n: 22, color: col, speed: 1.0, up: 0.6, life: 0.6, size: 0.16, gravity: 0, spread: 0.3 });
+        this.flashAt(tip.x, tip.y, tip.z, col, 0.6); this.G.audio.sfx('cast'); await wait(200);
+      } else if (!ranged) this.G.audio.sfx('swing');
+      else if (style === 'bow') this.G.audio.sfx('draw');
+      return;
+    }
     if (u.side === 'party') {
-      const magic = S.type === 'mag' || S.type === 'heal' || S.type === 'buff' || S.type === 'debuff' || S.anim === 'scan';
       u.spr.setFrame(magic ? BPOSE.cast : BPOSE.ready);
       let t = 0; const dist = magic ? 0.5 : 1.4;
       while (t < 0.18) { t += await this.G.frame(); u.ox = -dist * Math.min(1, t / 0.18); }
@@ -1366,22 +1382,40 @@ export class Battle {
       else { u.spr.setFrame(BPOSE.strike); this.G.audio.sfx('swing'); }
     } else if (u.side === 'enemy') {
       u.flash = 0.6;
-      if (u.spr.paperDoll) { const magic = S.type !== 'phys'; u.spr.setFrame(magic ? BPOSE.cast : BPOSE.strike); setTimeout(() => u.alive && u.spr.setFrame(BPOSE.idle), 700); }
       let t = 0; while (t < 0.16) { t += await this.G.frame(); u.ox = 0.8 * Math.min(1, t / 0.16); }
     }
+  }
+  // the blow, the shot or the release, once per hit: guns kick and settle back on aim, blades swing, and a second hit winds up again
+  release(u) {
+    const sp = u?.spr; if (!sp?.act || !u.style || u.relT === this.t) return; u.relT = this.t;
+    const st = u.style, again = sp.frame === 3;
+    if (st === 'gun' || st === 'bow' || st === 'throw' || st === 'cast' || st === 'spell') {
+      sp.act(st, 'hit'); const snd = { gun: 'shot', bow: 'bowshot', throw: 'throw' }[st]; if (snd) this.G.audio.sfx(snd);
+      clearTimeout(u.relTimer); u.relTimer = setTimeout(() => { if (u.style === st && u.alive) sp.act(st, 'wind'); }, st === 'gun' ? 120 : 220);
+    } else if (again) { sp.act(st, 'wind'); setTimeout(() => { if (u.style === st) sp.act(st, 'hit'); }, 70); }
+    else sp.act(st, 'hit');
   }
   async actorReturn(u) {
     if (u.side === 'summon') return;
     let t = 0; const ox = u.ox;
     while (t < 0.15) { t += await this.G.frame(); u.ox = ox * (1 - t / 0.15); }
-    u.ox = 0;
-    if (u.side === 'party' && u.alive) u.spr.setFrame(BPOSE.idle);
+    u.ox = 0; u.style = null; clearTimeout(u.relTimer);
+    if ((u.side === 'party' || u.spr?.act) && u.alive) u.spr.setFrame(BPOSE.idle);
   }
   effect(anim, t, el, u, S) {
+    const shooter = u && u !== t && u.style && ['gun', 'bow', 'throw'].includes(u.style) && u.spr?.tipWorld;
+    if (u && u !== t && u.style && !(shooter && S?.art)) this.release(u); // ranged arts release themselves, at the moment they fire
     if (S && (S.art || S.school) && u?.side === 'party') return this.vfx.hit(S, t, el, u); // arts and spells: see skillfx.js
     const x = t.x + (t.ox || 0), z = t.z, y = t.side === 'enemy' ? t.spr.h * 0.45 : 1.2;
     const col = ELEM_COLOR[el] || '#ffffff';
     const P = this.fx;
+    if (shooter && ['arrow', 'bow', 'gun', 'slash', 'thrust'].includes(anim)) { // the shot leaves the weapon and flies to the target
+      const from = u.spr.tipWorld(), p = this.vfx.at(t), spark = () => P.emit({ x: p.x, y: p.y, z: p.z, n: 12, color: col, speed: 3, life: 0.3, size: 0.16, gravity: 0 });
+      if (u.style === 'gun') this.vfx.gunshot(from, p, { color: col === '#ffffff' ? '#ffe08a' : col }).then(spark);
+      else if (u.style === 'bow') this.vfx.arrowShot(from, p, { color: col === '#ffffff' ? null : col }).then(spark);
+      else { u.spr.hideWeapon(650); this.vfx.proj(from, p, { shape: 'disc', color: col === '#ffffff' ? '#e8d8a0' : col, dur: 0.16, side: 0.6, spin: 0.8 }).then(() => { spark(); this.vfx.proj(p, u.spr.tipWorld(), { shape: 'disc', color: '#e8d8a0', dur: 0.2, side: -0.6, spin: 0.8 }); }); }
+      return;
+    }
     switch (anim) {
       case 'slash': case 'slash2': case 'claw': case 'bite': case 'thrust': case 'arrow':
         this.streak(x, y, z, anim === 'thrust' || anim === 'arrow' ? 0 : -0.8, col); P.emit({ x, y, z, n: 14, color: col, speed: 3, life: 0.35, size: 0.18, gravity: 0 }); break;

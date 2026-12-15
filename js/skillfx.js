@@ -166,9 +166,40 @@ export class SkillFx {
     }, { meshes });
   }
 
+  // ---------------------------------------------------------------- shots
+  // a real arrow, shaft, head and fletching, turned along its flight; resolves when it lands
+  arrowShot(a, b, o = {}) {
+    const sh = new THREE.CylinderGeometry(0.02, 0.02, 0.78, 5); sh.rotateZ(Math.PI / 2);
+    const hd = new THREE.ConeGeometry(0.055, 0.17, 6); hd.rotateZ(-Math.PI / 2); hd.translate(0.47, 0, 0);
+    const fl = new THREE.BoxGeometry(0.16, 0.09, 0.012); fl.translate(-0.34, 0, 0);
+    const ms = [this.add(sh, solid('#a8763e', { glow: 0.3 }), a.x, a.y, a.z), this.add(hd, solid('#dfe6f0', { glow: 0.4 }), a.x, a.y, a.z), this.add(fl, solid(o.fletch || '#e04a4a', { glow: 0.4 }), a.x, a.y, a.z)];
+    const arc = o.arc ?? 0.15, X = new THREE.Vector3(1, 0, 0), p = new THREE.Vector3(), q = new THREE.Vector3(), d = new THREE.Vector3();
+    const at = (k, v) => v.set(lerp(a.x, b.x, k), lerp(a.y, b.y, k) + Math.sin(k * Math.PI) * arc, lerp(a.z, b.z, k));
+    return this.tween(o.dur || 0.16, (k) => {
+      at(k, p); at(Math.min(1, k + 0.02), q); d.copy(q).sub(p); if (d.lengthSq() < 1e-8) d.copy(b).sub(a); d.normalize();
+      for (const m of ms) { m.position.copy(p); m.quaternion.setFromUnitVectors(X, d); }
+      if (o.color) this.raw(p.x, p.y, p.z, 0, 0, 0, { color: o.color, life: 0.18, size: 0.1 });
+    }, { meshes: ms });
+  }
+  // a gunshot: flash and smoke at the muzzle, a spent case kicked out, a tracer and the bullet; resolves on impact
+  gunshot(a, b, o = {}) {
+    const dir = b.clone().sub(a).normalize(), col = o.color || '#ffe08a';
+    const cone = new THREE.ConeGeometry(0.17, 0.7, 8, 1, true); cone.rotateZ(-Math.PI / 2); cone.translate(0.34, 0, 0);
+    const fl = this.add(cone, mat('#fff2b8'), a.x, a.y, a.z); fl.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir);
+    this.tween(0.12, (k) => { fl.scale.set(1 + k * 0.8, 1 - k * 0.5, 1 - k * 0.5); fl.material.opacity = 1 - k * k; }, { meshes: [fl] });
+    this.sphere(a.x, a.y, a.z, { r0: 0.08, r1: 0.36, color: '#fff4c0', dur: 0.14, opacity: 0.9 });
+    this.b.flashAt(a.x, a.y, a.z, '#ffd080', 1.2);
+    for (let i = 0; i < 6; i++) this.raw(a.x + dir.x * 0.2, a.y, a.z, dir.x * (0.4 + Math.random() * 0.5) + (Math.random() - 0.5) * 0.3, 0.3 + Math.random() * 0.5, (Math.random() - 0.5) * 0.3, { color: '#8a8478', life: 0.55, size: 0.16, drag: 1.5 });
+    this.raw(a.x - dir.x * 0.55, a.y + 0.05, a.z + 0.1, -dir.x * 1.4, 2.4, 0.4, { color: '#e8c050', life: 0.45, size: 0.07, g: 12 }); // the spent case
+    this.beam(a, b, { color: col, w: 0.016, dur: 0.1 });
+    return this.proj(a, b, { color: '#fff8d8', size: 0.06, dur: 0.07, trail: col });
+  }
+
   // ---------------------------------------------------------------- where people are
   at(t) { return new THREE.Vector3(t.x + (t.ox || 0), t.side === 'enemy' ? t.spr.h * 0.45 + (t.oy || 0) : 1.1, t.z); }
-  hand(u) { return new THREE.Vector3(u.x + (u.ox || 0) - (u.side === 'enemy' ? -0.6 : 0.5), u.side === 'enemy' ? u.spr.h * 0.5 : 1.2, u.z + 0.2); }
+  // where a shot or spell leaves from: the muzzle, the drawn arrow or the staff's orb when the figure can say
+  hand(u) { if (u?.spr?.tipWorld) return u.spr.tipWorld(); return this.hand0(u); }
+  hand0(u) { return new THREE.Vector3(u.x + (u.ox || 0) - (u.side === 'enemy' ? -0.6 : 0.5), u.side === 'enemy' ? u.spr.h * 0.5 : 1.2, u.z + 0.2); }
   foeCenter(u) { const f = (u.side === 'enemy' ? this.b.allies : this.b.foes); if (!f.length) return { x: u.side === 'enemy' ? 4 : -4, z: 0 }; return { x: f.reduce((s, e) => s + e.x, 0) / f.length, z: f.reduce((s, e) => s + e.z, 0) / f.length }; }
 
   // ---------------------------------------------------------------- before the hits: the wind-up
@@ -315,15 +346,14 @@ export class SkillFx {
     switch (S.art) {
       case 'bow': {
         if (L.all) { this.rain(x, z, { color: col, n: 10 + lv * 2, spread: 0.8, speed: 18, dur: 0.25, slant: -2, size: 0.16 }); spark(8); break; }
-        this.proj(from, p, { shape: 'arrow', color: col, dur: 0.14, arc: S.vsFly ? 0.8 : 0.2, trail: col }).then(() => { spark(10); if (S.status) this.halo(x, y + 0.6, z, STATUS_COL[S.status]); if (S.reveal) this.ring(x, y, z, { stand: true, r1: 1.2, color: '#4affff' }); });
+        this.b.release?.(u); this.arrowShot(this.hand(u), p, { color: col, dur: 0.15, arc: S.vsFly ? 0.8 : 0.15 }).then(() => { spark(10); if (S.status) this.halo(x, y + 0.6, z, STATUS_COL[S.status]); if (S.reveal) this.ring(x, y, z, { stand: true, r1: 1.2, color: '#4affff' }); });
         break;
       }
       case 'gun': {
-        this.emit({ x: from.x - 0.3, y: from.y, z: from.z, n: 10, color: '#ffe08a', speed: 3, life: 0.15, size: 0.25 }); this.b.flashAt(from.x, from.y, from.z, '#ffe08a', 1);
-        this.beam(from, p, { color: col, w: 0.035, dur: 0.12 }); spark(8); if (S.pierce) this.beam(p, new THREE.Vector3(x - 3, y, z), { color: col, w: 0.03, dur: 0.15 });
+        this.b.release?.(u); this.gunshot(this.hand(u), p, { color: col }).then(() => spark(8)); if (S.pierce) this.beam(p, new THREE.Vector3(x + (p.x - from.x > 0 ? 3 : -3), y, z), { color: col, w: 0.03, dur: 0.15, delay: 0.07 });
         break;
       }
-      case 'boomerang': this.proj(from, p, { shape: 'disc', color: col, dur: 0.18, side: 0.8, spin: 0.8 }).then(() => { spark(10); this.proj(p, from, { shape: 'disc', color: col, dur: 0.2, side: -0.8, spin: 0.8 }); }); break;
+      case 'boomerang': this.b.release?.(u); u?.spr?.hideWeapon?.(700); this.proj(this.hand(u), p, { shape: 'disc', color: col, dur: 0.18, side: 0.8, spin: 0.8 }).then(() => { spark(10); this.proj(p, from, { shape: 'disc', color: col, dur: 0.2, side: -0.8, spin: 0.8 }); }); break;
       case 'katana': // one straight line, then the cut opens a beat later
         this.beam(new THREE.Vector3(x + 1.6, y + 0.3, z + 0.4), new THREE.Vector3(x - 1.6, y - 0.3, z + 0.4), { color: '#ffffff', w: 0.03 + lv * 0.005, dur: 0.3 });
         this.slash(x, y, z, { r: 1.4 * big, arc: 0.6, w: 0.1, angle: Math.PI * 0.9 + a * 0.2, color: '#ffffff', dur: 0.2, delay: 0.12, sweep: 0 }); this.emit({ x, y, z, n: 20 + lv * 4, color: '#ffe8f0', speed: 4, life: 0.4, size: 0.15 });

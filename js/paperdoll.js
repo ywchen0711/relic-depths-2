@@ -327,9 +327,10 @@ function capePart(s, back) {
 }
 
 // a weapon or shield from its voxel model, seen from the side: the nearest cube of each column, inked like the rest
-function gridPart(grid) {
+function gridPart(grid, skip) {
   const cells = new Map(); let z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9, xa = 1e9, xb = -1e9;
   for (const [x, y, z, c] of grid.m.values()) {
+    if (skip && skip(y, z, c)) continue;
     const k = z * 512 + y, o = cells.get(k); if (!o || x > o.x) cells.set(k, { x, y, z, c });
     z0 = Math.min(z0, z); z1 = Math.max(z1, z); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
   }
@@ -338,6 +339,29 @@ function gridPart(grid) {
     const e = LW * 0.75; g.fillStyle = INK;
     for (const o of cells.values()) g.fillRect(o.z - 0.5 - e, -o.y - 0.5 - e, 1 + 2 * e, 1 + 2 * e);
     for (const o of cells.values()) { g.fillStyle = shade(o.c, xb > xa ? -0.2 * (xb - o.x) / (xb - xa) : 0); g.fillRect(o.z - 0.51, -o.y - 0.51, 1.02, 1.02); }
+  });
+}
+// where the hand holds a weapon and where its business end is (part units: x along the blade, y across it)
+const BOWSTRING = new Set(['#eeeeee', '#fff4c0']);
+function weaponFacts(kind, grid) {
+  const cells = [...grid.m.values()];
+  let zmax = -1e9; for (const [, , z] of cells) zmax = Math.max(zmax, z);
+  const ys = cells.filter((c) => c[2] === zmax).map((c) => c[1]);
+  const F = { kind, grip: null, tip: { x: zmax + 0.5, y: ys.reduce((a, b) => a + b, 0) / Math.max(1, ys.length) } };
+  if (kind === 'bow') { // held by the belly of the stave; the string is drawn on its own so it can be pulled
+    let gz = -1e9, L = 0; for (const [, y, z, c] of cells) { if (BOWSTRING.has(c)) continue; if (y === 0) gz = Math.max(gz, z); L = Math.max(L, Math.abs(y)); }
+    F.grip = { x: gz - 0.5, y: 0 }; F.tip = { x: gz + 0.5, y: 0.5 }; F.L = L;
+  } else if (kind === 'staff' || kind === 'rod') F.tip = { x: zmax - 1.5, y: 0 };      // the orb, not the very top
+  else if (kind === 'boomerang') F.tip = { x: 6, y: 0 };
+  else if (kind === 'gun') { const b = cells.filter((c) => c[2] === zmax && c[1] >= 0); F.tip = { x: zmax + 0.9, y: b.length ? b.reduce((a, c) => a + c[1], 0) / b.length + 0.2 : 0.5 }; }
+  return F;
+}
+// an arrow on the string while the bow is drawn
+function arrowPart() {
+  return part(-1, 16.5, -1.6, 1.6, (g) => {
+    ink(g, (p) => p.rect(0, -0.28, 13.4, 0.56), '#9a6a3a', 0.22);
+    ink(g, (p) => { p.moveTo(13, -1.1); p.lineTo(16.2, 0); p.lineTo(13, 1.1); p.closePath(); }, '#d8dee8', 0.24);
+    for (const sy of [-1, 1]) ink(g, (p) => { p.moveTo(0.2, 0); p.lineTo(-0.6, sy * 1.3); p.lineTo(3.0, sy * 1.2); p.lineTo(3.6, 0); p.closePath(); }, '#e04a4a', 0.2);
   });
 }
 function shieldGrid(s) {
@@ -368,7 +392,8 @@ function dollFor(look) {
   for (const m of FACES) P['head_' + m] = headPart(s, m);
   const hbF = hairBackPart(s, false), hbB = s.hat === 'hood' ? null : hairBackPart(s, true); // a hood covers the hair from behind if (hbF) P.hairF = hbF; if (hbB) P.hairB = hbB;
   if (s.cape) { P.capeF = capePart(s, false); P.capeB = capePart(s, true); }
-  const wp = s.weapon && tintWeapon(weaponGrid(s.weapon, s.weaponTier, s.weaponRefine), s.weaponMetal, s.weaponAccent); if (wp) P.weapon = gridPart(wp);
+  const wp = s.weapon && tintWeapon(weaponGrid(s.weapon, s.weaponTier, s.weaponRefine), s.weaponMetal, s.weaponAccent);
+  if (wp) { P.weapon = gridPart(wp, s.weapon === 'bow' ? (y, z, c) => BOWSTRING.has(c) : null); P.weapon.facts = weaponFacts(s.weapon, wp); if (s.weapon === 'bow') P.arrow = arrowPart(); }
   if (s.weaponL) { const wl = tintWeapon(weaponGrid(s.weaponL, s.weaponLTier, s.weaponLRefine), s.weaponLMetal, s.weaponLAccent); if (wl) P.weaponL = gridPart(wl); }
   if (s.shield) P.shield = gridPart(shieldGrid(s));
   // shelf packing, tallest first
@@ -388,9 +413,46 @@ function dollFor(look) {
     geo.setIndex([0, 1, 2, 0, 2, 3]); geo.computeBoundingSphere(); geo.userData.part = p;
     G[k] = geo;
   }
-  D = { tex, G, P, s }; dollCache.set(key, D);
+  D = { tex, G, P, s, facts: P.weapon?.facts || null }; dollCache.set(key, D);
   return D;
 }
+
+// ---------------------------------------------------------------- attacks by weapon
+// joint angles as in POSES (armR -1.57 = the arm straight out at the foe); phi is where the weapon points on the page
+// (0 = level at the foe, 1.57 = straight up, negative = down); reach stretches the arm (a punch) or shortens it (the drawing hand)
+const ACT = {
+  gun: { wind: { armR: -1.52, phi: 0.02, armL: -1.38, reachL: -0.08, torso: -0.04, head: 0.06, legL: -0.32, legR: 0.26 },
+    hit: { armR: -1.82, phi: 0.3, armL: -1.62, reachL: -0.08, torso: -0.16, head: -0.1, legL: -0.32, legR: 0.26 } },
+  bow: { wind: { armR: -1.57, phi: 0, armL: -1.5, reachL: -0.52, draw: 1, torso: -0.06, head: 0.04, legL: -0.36, legR: 0.3 },
+    hit: { armR: -1.6, phi: 0.04, armL: -1.25, reachL: -0.6, draw: -0.15, torso: -0.1, head: -0.02, legL: -0.36, legR: 0.3 } },
+  throw: { wind: { armR: 0.95, phi: 2.4, armL: -1.1, torso: -0.22, legL: -0.45, legR: 0.3 },
+    hit: { armR: -2.0, phi: 0.5, armL: 0.3, torso: 0.3, legL: -0.6, legR: 0.45, y: -0.8 } },
+  thrust: { wind: { armR: -0.25, phi: 0.02, armL: -0.85, torso: -0.16, legL: -0.45, legR: 0.35 },
+    hit: { armR: -1.05, phi: -0.02, armL: -1.35, reachR: 0.12, torso: 0.38, legL: -0.8, legR: 0.55, y: -1.2 } },
+  heavy: { wind: { armR: -3.05, phi: 2.3, armL: -2.85, torso: -0.24, head: -0.16, legL: -0.32, legR: 0.32 },
+    hit: { armR: -0.85, phi: -0.75, armL: -0.95, torso: 0.48, head: 0.1, legL: -0.78, legR: 0.52, y: -1.5 } },
+  slash: { wind: { armR: -2.75, phi: 2.0, armL: 0.4, torso: -0.16, legL: -0.36, legR: 0.3 },
+    hit: { armR: -0.95, phi: -0.55, armL: 0.55, torso: 0.34, legL: -0.72, legR: 0.46, y: -1 } },
+  stab: { wind: { armR: -0.55, phi: 0.15, armL: -1.0, torso: -0.12, legL: -0.4, legR: 0.3 },
+    hit: { armR: -1.62, phi: 0.0, reachR: 0.1, armL: 0.5, torso: 0.36, legL: -0.7, legR: 0.45, y: -0.8 } },
+  iai: { wind: { armR: 0.35, phi: 3.0, armL: -0.4, torso: 0.22, head: 0.1, legL: -0.62, legR: 0.5, y: -1 },
+    hit: { armR: -2.05, phi: 0.55, armL: 0.6, torso: 0.12, legL: -0.78, legR: 0.55, y: -1.2 } },
+  punch: { wind: { armR: -0.95, reachR: -0.3, armL: -1.35, reachL: -0.2, torso: -0.12, legL: -0.4, legR: 0.3 },
+    hit: { armR: -1.62, reachR: 0.12, armL: -0.7, reachL: -0.2, torso: 0.36, legL: -0.7, legR: 0.45, y: -0.8 } },
+  whip: { wind: { armR: -2.95, phi: 2.6, armL: 0.3, torso: -0.22, legL: -0.3, legR: 0.3 },
+    hit: { armR: -1.25, phi: -0.25, armL: 0.45, torso: 0.3, legL: -0.6, legR: 0.4 } },
+  cast: { wind: { armR: -2.05, phi: 1.5, armL: -1.45, torso: -0.06, head: -0.16 },
+    hit: { armR: -1.62, phi: 0.75, armL: -1.1, torso: 0.14, head: -0.04, legL: -0.3, legR: 0.25 } },
+  spell: { wind: { armR: -0.35, armL: -2.4, torso: -0.06, head: -0.16 },
+    hit: { armR: -0.4, armL: -1.6, reachL: 0.06, torso: 0.12, legL: -0.3, legR: 0.25 } },
+};
+// staves and spears are modelled standing up (along y) and everything else lying along the blade (x): a quarter turn apart
+const AXIS = { staff: Math.PI / 2, rod: Math.PI / 2, spear: Math.PI / 2 };
+const CASTERS = new Set(['staff', 'rod', 'tome', 'harp']);
+const STYLE = { gun: 'gun', bow: 'bow', boomerang: 'throw', spear: 'thrust', axe: 'heavy', hammer: 'heavy', greatsword: 'heavy', sword: 'slash', wrench: 'slash', dagger: 'stab', katana: 'iai', knuckle: 'punch', whip: 'whip', staff: 'cast', rod: 'cast', tome: 'cast', harp: 'cast' };
+export const styleOf = (kind) => STYLE[kind] || (kind ? 'slash' : 'punch');
+export const RANGED = new Set(['gun', 'bow', 'throw', 'cast', 'spell']);
+const ALLJ = [...JOINTS, 'wR', 'wL', 'reachR', 'reachL', 'draw'];
 
 // layer depths (body units) for the two views; R and L are the figure's own right and left
 const LAYERS = {
@@ -416,14 +478,25 @@ export class PaperPerson {
     this.armR = grp(this.torso, 0.5, 12.3); this.armL = grp(this.torso, -0.9, 12.6);
     this.armRm = quad(this.armR, G.armN); this.armLm = quad(this.armL, G.armF);
     if (G.capeF) { this.cape = grp(this.torso, -0.8, 12.9); this.capeM = quad(this.cape, G.capeF); }
-    if (G.weapon) { this.weapon = grp(this.armR, 0.15, -10.0); quad(this.weapon, G.weapon); this.weapon.rotation.z = -(WPN_TILT[look.weapon] ?? 0.8); }
-    if (G.weaponL) { this.weaponL = grp(this.armL, 0.15, -10.0); quad(this.weaponL, G.weaponL); this.weaponL.rotation.z = -(WPN_TILT[look.weaponL] ?? 0.8); }
+    this.wKind = look.weapon || null; this.wTilt = WPN_TILT[look.weapon] ?? 0.8; this.wTiltL = WPN_TILT[look.weaponL] ?? 0.8;
+    this.handObj = grp(this.armR, 0.15, -10.0);
+    if (G.weapon) {
+      const F = D.facts; this.weapon = grp(this.armR, 0.15, -10.0); this.weapon.rotation.z = -this.wTilt;
+      const inner = grp(this.weapon, -(F.grip?.x || 0), -(F.grip?.y || 0)); quad(inner, G.weapon);
+      this.tipObj = grp(inner, F.tip.x, F.tip.y);
+      if (F.L) { // the bowstring, and the arrow that sits on it while drawing
+        this.stringL = F.L; this.stringGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, F.L - 0.5, 0.05), new THREE.Vector3(0, 0, 0.05), new THREE.Vector3(0, -F.L + 0.5, 0.05)]);
+        inner.add(new THREE.Line(this.stringGeo, new THREE.LineBasicMaterial({ color: '#3a2a22' })));
+        this.nockM = quad(grp(inner, 0, 0), G.arrow); this.nockM.parent.position.z = 0.1; this.nockM.visible = false;
+      }
+    }
+    if (G.weaponL) { this.weaponL = grp(this.armL, 0.15, -10.0); quad(this.weaponL, G.weaponL); this.weaponL.rotation.z = -this.wTiltL; }
     if (G.shield) { this.shield = grp(this.armL, 0.3, -4.0); quad(this.shield, G.shield); }
     this.w = 0.7 * this.scale; this.h = 46 * VS * this.scale;
     this.paper = true; this.pop = isPaper() && !opts.noPop ? 0 : 1; this.popDelay = 0; this.flipT = 0; this.next = null;
     this.side = 1; this.view = 'f'; this.snap = true; this.face = 'normal'; this.blinkT = 1 + Math.random() * 3;
     this.frame = 0; this.t = Math.random() * 10;
-    this.cur = {}; for (const j of JOINTS) this.cur[j] = 0;
+    this.cur = {}; for (const j of ALLJ) this.cur[j] = 0;
     this.target = { ...POSES[0] };
     this.ang = opts.angle ?? 0; this.angT = this.ang; this.moving = false; this.phase = 0;
     this.setView('f');
@@ -446,7 +519,21 @@ export class PaperPerson {
     this.setFace(this.face, true);
   }
   setFace(m, force) { if (m === this.face && !force) return; this.face = m; const G = this.D.G; this.headM.geometry = this.view === 'b' ? G.headB : m === 'blink' ? G.headBlink : m === 'hurt' ? G.headHurt : G['head_' + m] || G.headF; }
-  setFrame(i) { this.frame = i; if (this.battle) this.target = { ...(POSES[i] || POSES[0]) }; }
+  setFrame(i) { this.frame = i; this.style = null; this.fastK = false; this.nocked = false; if (this.weapon) this.weapon.visible = true; if (this.battle) this.target = { ...(POSES[i] || POSES[0]) }; }
+  // an attack in two beats, shaped by the weapon in hand: 'wind' (aim, draw, raise) and 'hit' (the blow, the shot, the release)
+  act(style, phase) {
+    const A = ACT[style]?.[phase]; if (!A) return;
+    const t = { ...POSES[0], ...A };
+    // phi: the weapon's angle on the page, 0 pointing at the foe, whatever the lean of the body and the swing of the arm
+    if (A.phi != null) t.wR = A.phi - (AXIS[this.wKind] || 0) + (A.armR || 0) + (A.torso || 0) + this.wTilt;
+    if (A.phiL != null) t.wL = A.phiL - (AXIS[this.D.s.weaponL] || 0) + (A.armL || 0) + (A.torso || 0) + this.wTiltL;
+    this.frame = phase === 'hit' ? 3 : 2; this.style = style; this.target = t; this.fastK = phase === 'hit';
+    this.nocked = style === 'bow' && phase === 'wind';
+  }
+  styleFor(magic) { return magic ? (CASTERS.has(this.wKind) ? 'cast' : 'spell') : styleOf(this.wKind); }
+  // where shots and spells leave from: the muzzle, the drawn arrow, the orb on the staff (or the hand)
+  tipWorld(v = new THREE.Vector3()) { this.mesh.updateMatrixWorld(true); return (this.tipObj && this.weapon?.visible !== false ? this.tipObj : this.handObj).getWorldPosition(v); }
+  hideWeapon(ms) { if (!this.weapon) return; this.weapon.visible = false; clearTimeout(this.hideT); this.hideT = setTimeout(() => { if (this.weapon) this.weapon.visible = true; }, ms); }
   walk(dir, moving, phase) {
     if (typeof dir === 'number') this.angT = dir; else if (dir in DIR_ANGLE) this.angT = DIR_ANGLE[dir];
     this.moving = moving; this.phase = phase;
@@ -463,7 +550,8 @@ export class PaperPerson {
       if (this.moving) { tg.legL = sw * 0.62; tg.legR = -sw * 0.62; tg.armL = -sw * 0.55; tg.armR = sw * 0.55 - 0.1; tg.torso = 0.07; tg.y = Math.abs(Math.cos(ph)) * 0.9; tg.head = -0.03; }
       else { tg.legL = 0; tg.legR = 0; tg.armL = 0.05; tg.armR = -0.12; tg.torso = 0; tg.y = 0; tg.head = 0; }
     }
-    for (const j of JOINTS) { const e = (tg[j] || 0) - this.cur[j]; this.cur[j] = Math.abs(e) < 0.002 ? (tg[j] || 0) : this.cur[j] + e * k; }
+    const kk = this.fastK ? Math.min(1, dt * 34) : k; // the blow itself snaps; everything else eases
+    for (const j of ALLJ) { const e = (tg[j] || 0) - this.cur[j]; this.cur[j] = Math.abs(e) < 0.002 ? (tg[j] || 0) : this.cur[j] + e * kk; }
     this.pose();
     // which way the card shows: from the front or the back, and turned left or right; a change flips it over
     const yaw = camYaw(this.mesh), rel = this.ang - yaw, sn = Math.sin(rel), cs = Math.cos(rel);
@@ -489,7 +577,13 @@ export class PaperPerson {
     const c = this.cur;
     this.legR.rotation.z = -c.legR; this.legL.rotation.z = -c.legL;
     this.armR.rotation.z = -c.armR; this.armL.rotation.z = -c.armL;
-    this.armR.scale.y = 0.85 + 0.15 * Math.cos(c.armRz * 2); this.armL.scale.y = 0.85 + 0.15 * Math.cos(c.armLz * 2);
+    this.armR.scale.y = (0.85 + 0.15 * Math.cos(c.armRz * 2)) * (1 + c.reachR); this.armL.scale.y = (0.85 + 0.15 * Math.cos(c.armLz * 2)) * (1 + c.reachL);
+    if (this.weapon) this.weapon.rotation.z = -this.wTilt + c.wR;
+    if (this.weaponL) this.weaponL.rotation.z = -this.wTiltL + c.wL;
+    if (this.stringGeo) { // the string pulls back to the drawing hand, and the arrow rides on it
+      const pull = -6.5 * Math.max(0, c.draw), a = this.stringGeo.attributes.position; a.setX(1, pull); a.needsUpdate = true;
+      this.nockM.visible = this.nocked; this.nockM.parent.position.x = pull;
+    }
     const breathe = this.moving ? 0 : Math.sin(this.t * 2.4) * 0.012;
     this.torso.rotation.z = -c.torso; this.torso.position.y = HIP + c.y; this.torso.scale.set(1, 1 + breathe, 1);
     this.head.rotation.z = -c.head;
@@ -515,7 +609,9 @@ export function renderPortrait(look, mode = 'face', mood = null, pose = null) {
   v.setView(mode === 'back' ? 'b' : 'f'); v.moving = false;
   if (mood && mode !== 'back') v.setFace(mood, true);
   if (mode === 'battle') v.setFrame(BWIN);
-  v.cur = { ...v.cur, ...(pose != null ? POSES[pose] : mode === 'battle' ? POSES[BWIN] : { armL: 0.05, armR: -0.12 }) }; v.t = 0; v.pose(); v.body.position.y = 0;
+  if (typeof pose === 'string') { const [st, ph] = pose.split(':'); v.act(st, ph); v.cur = { ...v.cur, ...v.target }; } // a weapon move, e.g. 'gun:wind'
+  else v.cur = { ...v.cur, ...(pose != null ? POSES[pose] : mode === 'battle' ? POSES[BWIN] : { armL: 0.05, armR: -0.12 }) };
+  v.t = 0; v.pose(); v.body.position.y = 0;
   v.body.scale.setScalar(1); v.body.updateMatrixWorld(true);
   const W = mode === 'face' ? 160 : 192, Hh = mode === 'face' ? 144 : 304, S = mode === 'face' ? 6.4 : 5.1;
   if (mode === 'face') for (const o of [v.weapon, v.weaponL, v.shield]) if (o) o.visible = false; // nothing in front of the face
@@ -523,13 +619,18 @@ export function renderPortrait(look, mode = 'face', mood = null, pose = null) {
   const cx = mode === 'face' ? hp.x + 0.6 : 0.6, cy = mode === 'face' ? hp.y + 8.2 : 27.5, sx = mode === 'battle' ? -1 : 1;
   const base = document.createElement('canvas'); base.width = W; base.height = Hh; const g = base.getContext('2d');
   const O = new DOMMatrix([S * sx, 0, 0, -S, W / 2 - S * sx * cx, Hh / 2 + S * cy]);
-  const parts = []; v.body.traverse((o) => { if (o.isMesh && o.visible && o.parent.visible) parts.push(o); });
+  const parts = [], lines = []; v.body.traverse((o) => { if (o.isMesh && o.visible && o.parent.visible) parts.push(o); else if (o.isLine && o.parent.visible) lines.push(o); });
   parts.sort((a, b) => a.matrixWorld.elements[14] - b.matrixWorld.elements[14]);
   for (const m of parts) {
     const p = m.geometry.userData.part, e = m.matrixWorld.elements;
     const M = new DOMMatrix([e[0], e[1], e[4], e[5], e[12], e[13]]), L = new DOMMatrix([1 / PPU, 0, 0, -1 / PPU, p.x0, -p.y0]);
     g.setTransform(O.multiply(M).multiply(L)); g.drawImage(p.cv, 0, 0);
   }
+  for (const l of lines) { // the bowstring
+    const e = l.matrixWorld.elements, a = l.geometry.attributes.position; g.setTransform(O.multiply(new DOMMatrix([e[0], e[1], e[4], e[5], e[12], e[13]])));
+    g.strokeStyle = '#' + l.material.color.getHexString(); g.lineWidth = 0.35; g.beginPath(); for (let i = 0; i < a.count; i++) g[i ? 'lineTo' : 'moveTo'](a.getX(i), a.getY(i)); g.stroke();
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0);
   v.dispose();
   // cut out of the page: a thin dark ink edge (no white margin in the sequel), and the card's soft shadow
   const sil = document.createElement('canvas'); sil.width = W; sil.height = Hh; const sg = sil.getContext('2d');
