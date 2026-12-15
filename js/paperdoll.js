@@ -23,7 +23,58 @@ function part(x0, x1, y0, y1, draw) {
   const cv = document.createElement('canvas'); cv.width = Math.ceil((x1 - x0) * PPU); cv.height = Math.ceil((y1 - y0) * PPU);
   const g = cv.getContext('2d'); g.translate(-x0 * PPU, -y0 * PPU); g.scale(PPU, PPU); g.lineJoin = 'round'; g.lineCap = 'round';
   draw(g);
+  if (dollStyle === 'paint') painterly(cv);
   return { cv, x0, y0, w: cv.width / PPU, h: cv.height / PPU };
+}
+
+// ---------------------------------------------------------------- the hand-painted finish (dollStyle 'paint')
+// One pass over every finished part, so all classes, gear and the seven heroes change together. Each inked shape
+// becomes a soft relief (height = distance from the ink lines, blurred), lit from the upper right like the cel shading;
+// greys and golds read as metal and get a sharp highlight, the rest a dull sheen. Hatching in the shadows, a little
+// grain, colours pulled slightly darker and less saturated toward the abyss palette. The ink lines stay as drawn.
+let dollStyle = (typeof location !== 'undefined' && /[?&]doll=paint/.test(location.search)) ? 'paint' : 'flat'; // trial: ?doll=paint
+export const getDollStyle = () => dollStyle;
+export function setDollStyle(st) { dollStyle = st; }
+const LX = 0.5, LY = -0.62, LZ = 0.6, LN = Math.hypot(LX, LY, LZ), lx = LX / LN, ly = LY / LN, lz = LZ / LN;
+function boxBlur(A, w, h, r) {
+  const T = new Float32Array(A.length);
+  for (let y = 0; y < h; y++) { let acc = 0; const o = y * w;
+    for (let x = -r; x < w + r; x++) { if (x + r < w) acc += A[o + Math.min(w - 1, x + r)]; if (x - r - 1 >= 0) acc -= A[o + x - r - 1]; if (x >= 0 && x < w) T[o + x] = acc / (2 * r + 1); } }
+  for (let x = 0; x < w; x++) { let acc = 0;
+    for (let y = -r; y < h + r; y++) { if (y + r < h) acc += T[Math.min(h - 1, y + r) * w + x]; if (y - r - 1 >= 0) acc -= T[(y - r - 1) * w + x]; if (y >= 0 && y < h) A[y * w + x] = acc / (2 * r + 1); } }
+}
+function painterly(cv) {
+  const w = cv.width, h = cv.height; if (w < 3 || h < 3) return;
+  const g = cv.getContext('2d'), im = g.getImageData(0, 0, w, h), d = im.data, n = w * h;
+  const H = new Float32Array(n), K = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = d[i * 4 + 3] / 255, dr = d[i * 4] - 43, dg = d[i * 4 + 1] - 29, db = d[i * 4 + 2] - 44;
+    const k = Math.max(0, 1 - Math.sqrt(dr * dr + dg * dg + db * db) / 70); K[i] = k; H[i] = a * (1 - k);
+  }
+  const H2 = H.slice(), r = Math.max(2, Math.round(PPU * 0.35)); boxBlur(H, w, h, r); boxBlur(H, w, h, r); // fine relief at the ink lines
+  boxBlur(H2, w, h, PPU); boxBlur(H2, w, h, PPU);                                                     // and the broad roundness of each shape
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, j = i * 4; if (d[j + 3] < 8 || K[i] > 0.85) continue;
+    const xa = i - (x > 0), xb = i + (x < w - 1), ya = i - (y > 0) * w, yb = i + (y < h - 1) * w;
+    const hx = (H[xa] - H[xb]) * 4 + (H2[xa] - H2[xb]) * 14, hy = (H[ya] - H[yb]) * 4 + (H2[ya] - H2[yb]) * 14;
+    const nl = Math.hypot(hx, hy, 1), nx = hx / nl, ny = hy / nl, nz = 1 / nl;
+    const dif = nx * lx + ny * ly + nz * lz;
+    let R = d[j], G = d[j + 1], B = d[j + 2];
+    const mx = Math.max(R, G, B), mn = Math.min(R, G, B), sat = mx ? (mx - mn) / mx : 0, val = mx / 255;
+    const hue = mx === mn ? 0 : mx === R ? ((G - B) / (mx - mn) + 6) % 6 : mx === G ? (B - R) / (mx - mn) + 2 : (R - G) / (mx - mn) + 4;
+    const metal = (sat < 0.2 && val > 0.45) || (hue > 0.45 && hue < 1.0 && sat > 0.35 && val > 0.6);
+    const skin = hue > 0.1 && hue < 0.75 && sat > 0.12 && sat < 0.5 && val > 0.6;                     // faces and hands stay clean
+    const ao = skin ? 0.94 + 0.06 * Math.min(1, H[i] * 1.6) : 0.78 + 0.22 * Math.min(1, H[i] * 1.6);
+    let sh = (1 + (dif - lz) * (metal ? 1.7 : skin ? 0.7 : 1.5)) * ao; sh = Math.max(metal ? 0.55 : 0.5, Math.min(1.25, sh));
+    const rz = 2 * dif * nz - lz, spec = Math.pow(Math.max(0, rz), metal ? 18 : 6) * (metal ? 110 : 18) * (1 - val * 0.6); // bright whites get little: no glowing rims
+    if (!skin && sh < 0.9 && (x + y) % 4 === 0) sh -= (0.9 - sh) * 0.8;              // hatching where the light falls away
+    const gr = (((x * 73856093) ^ (y * 19349663)) >>> 0) % 1000 / 1000 - 0.5; sh += gr * (skin ? 0.02 : 0.08); // grain
+    R = R * sh + spec; G = G * sh + spec; B = B * sh + spec * 0.92;
+    const L = 0.3 * R + 0.59 * G + 0.11 * B, ds = 0.86, dark = Math.max(0, 1 - L / 140) * 0.18; // grade: less saturated, shadows toward ink-violet
+    R = (L + (R - L) * ds) * 0.95 * (1 - dark) + 60 * dark; G = (L + (G - L) * ds) * 0.93 * (1 - dark) + 40 * dark; B = (L + (B - L) * ds) * 0.95 * (1 - dark) + 72 * dark;
+    const k = K[i] / 0.85; d[j] = R + (d[j] - R) * k; d[j + 1] = G + (d[j + 1] - G) * k; d[j + 2] = B + (d[j + 2] - B) * k;
+  }
+  g.putImageData(im, 0, 0);
 }
 // a shape and its outline: the stroke goes down first, so the fill covers its inner half (and any seams in a union)
 function ink(g, path, fill, lw = LW, rule = 'nonzero') { g.beginPath(); path(g); g.lineWidth = lw * 2; g.strokeStyle = INK; g.stroke(); g.fillStyle = fill; g.fill(rule); }
@@ -383,7 +434,7 @@ function shieldGrid(s) {
 // ---------------------------------------------------------------- one look: every part, packed into one texture
 const dollCache = new Map();
 function dollFor(look) {
-  const key = JSON.stringify(look); let D = dollCache.get(key); if (D) return D;
+  const key = dollStyle + JSON.stringify(look); let D = dollCache.get(key); if (D) return D;
   const s = look, P = {};
   P.legN = legPart(s, false); P.legF = legPart(s, true);
   P.torsoF = torsoPart(s, false); P.torsoB = torsoPart(s, true);

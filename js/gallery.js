@@ -7,7 +7,7 @@ import { CLASSES, CLASS_ORDER } from './classes.js?v=1';
 import { BASES, UNIQUES, SETS, SET_ITEMS, previewGear, canWear, RARITY } from './loot.js?v=1';
 import { RUNES, runeColor } from './runes.js?v=1';
 import { paperLook, gearLook, gearAccent } from './party.js?v=1';
-import { renderPortrait, FACES, styleOf } from './paperdoll.js?v=3';
+import { renderPortrait, FACES, styleOf, getDollStyle, setDollStyle } from './paperdoll.js?v=4';
 import { renderWeaponIcon, isPaper } from './voxel.js?v=1';
 import { renderBeast, hasBeast } from './paperbeast.js?v=1';
 import { beastImg, pickArt } from './paintbeast.js?v=2';
@@ -86,13 +86,22 @@ $('#tabs').onclick = (e) => { const t = e.target.closest('button'); if (t) show(
 show(TABS.some((t) => '#' + t[0] === location.hash) ? location.hash.slice(1) : 'cls');
 
 async function classesTab(m) {
+  // trial of the hand-painted finish: the same paper doll, flat cel colours on the left, painted on the right
+  const was = getDollStyle(), both = (L, mode, mood, pose) => { const r = {}; for (const st of ['flat', 'paint']) { setDollStyle(st); r[st] = renderPortrait(L, mode, mood, pose); } setDollStyle(was); return r; };
+  let t = '<h2>畫風試作：手繪紙偶</h2><p class="sub">同一個紙娃娃、同樣的零件和關節，只換上色方式：每片紙依墨線做出立體明暗（光從右上來）、金屬有高光、陰影處加細斜線、整體加畫布顆粒並壓暗一點。左邊是原本，右邊是試作。換裝、走路、出招都不受影響。</p><div class="grid" style="--w:640px">';
+  for (const c of CLASS_ORDER) {
+    const C = CLASSES[c], L = C.look, f = both(L, 'full'), b = both(L, 'battle', null), fc = both(L, 'face', 'fierce');
+    t += `<div class="card"><div class="row" style="justify-content:center;gap:6px">${img(f.flat, 120)}${img(b.flat, 120)}<span style="width:2px;align-self:stretch;background:#5a4a60"></span>${img(f.paint, 120)}${img(b.paint, 120)}</div>
+      <div class="row" style="justify-content:center;gap:80px">${img(fc.flat, 80)}${img(fc.paint, 80)}</div><b style="color:${C.color}">${C.name}</b><i>左：原本　右：手繪</i></div>`;
+  }
+  m.innerHTML = t + '</div>';
   let h = '<h2>十種職業</h2><p class="sub">正面、背面、戰鬥姿勢（勝利）和頭像。地圖上轉身時紙片會翻面。</p><div class="grid" style="--w:400px">';
   for (const c of CLASS_ORDER) {
     const C = CLASSES[c], L = C.look;
     h += `<div class="card"><div class="row" style="justify-content:center">${img(renderPortrait(L, 'full'), 120)}${img(renderPortrait(L, 'back'), 120)}${img(renderPortrait(L, 'battle'), 120)}</div>
       ${img(renderPortrait(L, 'face'), 80)}<b style="color:${C.color}">${C.name}</b><i>${C.title}</i></div>`;
   }
-  m.innerHTML = h + '</div>';
+  m.innerHTML += h + '</div>';
 }
 
 async function facesTab(m) {

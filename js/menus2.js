@@ -1,6 +1,6 @@
 // Relic Depths II: the windows for the new systems, added to the UI class like menus.js does:
 // rows in the formation, skill runes, the paragon board and enchanting at the smith.
-import { UI, portrait } from './ui.js?v=8';
+import { UI, portrait } from './ui.js?v=9';
 import { HEROES, SKILLS, GEAR, ITEMS } from './data.js?v=1';
 import { skillsOf, artsOf, spellsOf } from './party.js?v=1';
 import { rowOf, setRow, ROW_N, ROW_TEXT, SRUNES, runeOf, socketSkillRune, withRune, baseSkill, COMBOS, clsOfHero, PARAGON, PARAGON_NEXT, paragon, spendParagon, resetParagon } from './tactics.js?v=1';
@@ -8,7 +8,7 @@ import { CLASSES } from './classes.js?v=1';
 import { canEnchant, enchantCost, enchantRolls, enchantPreview, applyEnchant, affixName } from './loot.js?v=1';
 import { runeIcon } from './art2.js?v=1';
 import { SEVEN, SEVEN_ORDER, FORM_N, sevenState, sevenLevel, sevenWhere } from './seven.js?v=1';
-import { renderPortrait } from './paperdoll.js?v=3';
+import { renderPortrait } from './paperdoll.js?v=4';
 
 const P = UI.prototype;
 const col = (g) => `<span style="color:${g?.rarColor || '#fff'}">${g?.name || '?'}</span>`;
